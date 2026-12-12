@@ -332,7 +332,7 @@ public class QuizController extends GenericController {
         return ResponseEntity.ok(quizAttemptService.getMyStatsForQuiz(id, user));
     }
 
-    @Operation(summary = "Obtiene la tabla de líderes de un cuestionario por su ID", description = "Requiere autenticación, pero no requiere rol ADMIN")
+    @Operation(summary = "Obtiene la tabla de líderes de un cuestionario por su ID", description = "Solo aparecen los usuarios que han elegido participar (PUT /me/leaderboard); también el propio usuario ha de haberlo hecho para verse. Requiere autenticación, pero no requiere rol ADMIN")
     @ApiResponse(responseCode = "200", description = "Tabla de líderes obtenida correctamente")
     @ApiResponse(responseCode = "401", description = "No autorizado")
     @ApiResponse(responseCode = "404", description = "No existe ningún cuestionario con el ID proporcionado")

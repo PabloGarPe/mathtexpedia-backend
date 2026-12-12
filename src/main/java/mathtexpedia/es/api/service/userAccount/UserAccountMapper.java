@@ -32,6 +32,7 @@ public class UserAccountMapper {
                 userAccount.getCurrentYear(),
                 userAccount.hasAvatar(),
                 userAccount.getAvatarUpdatedAt(),
+                userAccount.isLeaderboardVisible(),
                 userAccount.getStatus(),
                 userAccount.getCreatedAt(),
                 userAccount.getLastSeenAt(),

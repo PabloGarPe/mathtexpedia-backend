@@ -28,6 +28,9 @@ public interface UserAccountService {
     /** Valida y normaliza la imagen y sustituye la foto de perfil actual. */
     UserAccountDto updateAvatar(UserProfile profile, MultipartFile file) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException;
 
+    /** Apunta o quita al usuario de las clasificaciones. Para apuntarse hace falta username: 400 si aún no lo tiene. */
+    UserAccountDto updateLeaderboardVisibility(UserProfile profile, boolean visible) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException;
+
     /** Quita la foto de perfil. No falla si no tenía. */
     UserAccountDto deleteAvatar(UserProfile profile) throws MathtexpediaUnauthorizedException;
 

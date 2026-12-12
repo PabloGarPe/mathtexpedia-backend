@@ -130,7 +130,7 @@ public class QuizAttemptDao extends GenericJPADao implements QuizAttemptDataServ
         TypedQuery<LeaderboardRow> query = em.createQuery(
                 "SELECT new mathtexpedia.es.api.persistence.quizAttempt.LeaderboardRow(" +
                         "a.user.id, a.user.username, a.user.avatarUpdatedAt, MAX(a.adjustedScore)) " +
-                        "FROM QuizAttempt a WHERE a.quiz.id = :quizId " +
+                        "FROM QuizAttempt a WHERE a.quiz.id = :quizId AND a.user.leaderboardVisible = true " +
                         "GROUP BY a.user.id, a.user.username, a.user.avatarUpdatedAt " +
                         "ORDER BY MAX(a.adjustedScore) DESC",
                 LeaderboardRow.class
@@ -140,7 +140,7 @@ public class QuizAttemptDao extends GenericJPADao implements QuizAttemptDataServ
         query.setMaxResults(pageable.getPageSize());
 
         long totalUsers = em.createQuery(
-                "SELECT COUNT(DISTINCT a.user.id) FROM QuizAttempt a WHERE a.quiz.id = :quizId",
+                "SELECT COUNT(DISTINCT a.user.id) FROM QuizAttempt a WHERE a.quiz.id = :quizId AND a.user.leaderboardVisible = true",
                 Long.class
         ).setParameter(QUIZ_ID_PARAM, quizId).getSingleResult();
 

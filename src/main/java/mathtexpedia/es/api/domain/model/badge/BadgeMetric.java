@@ -27,6 +27,12 @@ public enum BadgeMetric {
     /** PDFs votados. */
     PDF_VOTES,
 
+    /** Veces que ha quedado entre los tres primeros de la liga mensual de una asignatura (meses ya cerrados). */
+    LEAGUE_PODIUMS,
+
+    /** Veces que ha quedado primero en la liga mensual de una asignatura (meses ya cerrados). */
+    LEAGUE_WINS,
+
     /** 1 si el perfil está completado, 0 si no. */
     PROFILE_COMPLETED
 }

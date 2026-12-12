@@ -80,6 +80,8 @@ public class BadgeServiceImpl implements BadgeService {
         metrics.put(BadgeMetric.PDFS_VIEWED, badgeMetricsDataService.countDistinctPdfsViewed(userId));
         metrics.put(BadgeMetric.COMMENTS_PUBLISHED, badgeMetricsDataService.countPublishedComments(userId));
         metrics.put(BadgeMetric.PDF_VOTES, badgeMetricsDataService.countPdfVotes(userId));
+        metrics.put(BadgeMetric.LEAGUE_PODIUMS, badgeMetricsDataService.countLeaguePodiums(userId));
+        metrics.put(BadgeMetric.LEAGUE_WINS, badgeMetricsDataService.countLeagueWins(userId));
         metrics.put(BadgeMetric.PROFILE_COMPLETED, account.getProfileCompletedAt() != null ? 1L : 0L);
 
         Map<Badge, Instant> unlocked = new EnumMap<>(Badge.class);

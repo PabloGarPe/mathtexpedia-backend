@@ -136,6 +136,19 @@ public class UserAccountServiceImpl implements UserAccountService {
     }
 
     @Override
+    public UserAccountDto updateLeaderboardVisibility(UserProfile profile, boolean visible) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
+        logger.info("Updating leaderboard visibility to {} for external ID: {}", visible, profile.getId());
+
+        UserAccount account = getOrProvision(profile);
+
+        if (visible && account.getUsername() == null)
+            throw new MathtexpediaInvalidException("A username is required to appear in the leaderboards");
+
+        account.setLeaderboardVisible(visible);
+        return userAccountMapper.toDto(userAccountDataService.update(account));
+    }
+
+    @Override
     public UserAccountDto deleteAvatar(UserProfile profile) throws MathtexpediaUnauthorizedException {
         logger.info("Deleting avatar for external ID: {}", profile.getId());
 

@@ -10,6 +10,7 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
+import mathtexpedia.es.api.domain.model.userAccount.UpdateLeaderboardVisibilityDto;
 import mathtexpedia.es.api.domain.model.userAccount.UpdateUserAccountDto;
 import mathtexpedia.es.api.domain.model.userAccount.UserAccountDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
@@ -84,6 +85,23 @@ public class UserAccountController extends GenericController {
     ) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
         logger.debug("Called updateAvatar for user: {}", user);
         return ResponseEntity.ok(userAccountService.updateAvatar(user, file));
+    }
+
+    @Operation(summary = "Apunta o quita mi participación en las clasificaciones",
+            description = "Participar es voluntario: por defecto nadie aparece. Con visible=true se aparece, con el username, en la clasificación de cada cuestionario y en las ligas por asignatura; "
+                    + "con visible=false se deja de aparecer en todas a la vez (los intentos se conservan). Devuelve el perfil actualizado (leaderboardVisible)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Participación actualizada"),
+            @ApiResponse(responseCode = "400", description = "Falta visible, o se intenta apuntarse sin tener username"),
+            @ApiResponse(responseCode = "401", description = "No autenticado")
+    })
+    @PutMapping("/leaderboard")
+    public ResponseEntity<UserAccountDto> updateLeaderboardVisibility(
+            @RequestBody @Valid UpdateLeaderboardVisibilityDto dto,
+            @AuthenticationPrincipal UserProfile user
+    ) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
+        logger.debug("Called updateLeaderboardVisibility for user: {} with dto: {}", user, dto);
+        return ResponseEntity.ok(userAccountService.updateLeaderboardVisibility(user, dto.getVisible()));
     }
 
     @Operation(summary = "Elimina mi foto de perfil",
