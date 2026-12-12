@@ -1,10 +1,12 @@
 package mathtexpedia.es.api.service.quizAttempt;
 
+import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerResultDto;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerSubmissionDto;
 import mathtexpedia.es.api.domain.model.option.OptionDto;
+import mathtexpedia.es.api.domain.model.question.QuestionForAttemptDto;
 import mathtexpedia.es.api.domain.model.question.QuestionForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.*;
@@ -22,6 +24,7 @@ import mathtexpedia.es.api.persistence.quizAttempt.LeaderboardRow;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttempt;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
+import mathtexpedia.es.api.service.question.QuestionMapper;
 import mathtexpedia.es.api.service.quiz.QuizService;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import org.slf4j.Logger;
@@ -34,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -41,6 +45,7 @@ import java.util.Objects;
 public class QuizAttemptServiceImpl implements QuizAttemptService {
 
     private static final String QUIZ_NOT_FOUND_MESSAGE = "Quiz not found with id: ";
+    private static final int MAX_REVIEW_QUESTIONS = 50;
 
     private final Logger logger = LoggerFactory.getLogger(QuizAttemptServiceImpl.class);
     private final QuizService quizService;
@@ -51,8 +56,9 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     private final OptionDataService optionDataService;
     private final AttemptAnswerDataService attemptAnswerDataService;
     private final QuizAttemptMapper quizAttemptMapper;
+    private final QuestionMapper questionMapper;
 
-    public QuizAttemptServiceImpl(QuizService quizService, UserAccountService userAccountService, QuizDataService quizDataService, QuizAttemptDataService quizAttemptDataService, QuestionDataService questionDataService, OptionDataService optionDataService, AttemptAnswerDataService attemptAnswerDataService, QuizAttemptMapper quizAttemptMapper) {
+    public QuizAttemptServiceImpl(QuizService quizService, UserAccountService userAccountService, QuizDataService quizDataService, QuizAttemptDataService quizAttemptDataService, QuestionDataService questionDataService, OptionDataService optionDataService, AttemptAnswerDataService attemptAnswerDataService, QuizAttemptMapper quizAttemptMapper, QuestionMapper questionMapper) {
         this.quizService = quizService;
         this.userAccountService = userAccountService;
         this.quizDataService = quizDataService;
@@ -61,6 +67,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         this.optionDataService = optionDataService;
         this.attemptAnswerDataService = attemptAnswerDataService;
         this.quizAttemptMapper = quizAttemptMapper;
+        this.questionMapper = questionMapper;
     }
 
     @Override
@@ -71,7 +78,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         Quiz quiz = findAccessibleQuiz(quizId, user);
 
         QuizForCorrectionDto quizForCorrection = quizService.getQuizForCorrection(quizId);
-        QuizAttemptResultDto result = correctAnswers(quizForCorrection, dto);
+        QuizAttemptResultDto result = correctAnswers(quizForCorrection.getQuestions(), dto);
 
         UserAccount account = userAccountService.getOrProvision(user);
 
@@ -179,6 +186,50 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         return new PageImpl<>(content, pageable, rows.getTotalElements());
     }
 
+    @Override
+    public List<QuestionForAttemptDto> getReviewQuestions(Long subjectId, ReviewMode mode, int limit, UserProfile user) throws MathtexpediaUnauthorizedException {
+        logger.info("Fetching review questions for userId: {}, subjectId: {}, mode: {}", user.getId(), subjectId, mode);
+
+        UserAccount account = userAccountService.getOrProvision(user);
+
+        List<Long> failedIds = new ArrayList<>(attemptAnswerDataService.getFailedQuestionIds(account.getId(), subjectId));
+        if (mode == ReviewMode.ANY_FAILED)
+            Collections.shuffle(failedIds);
+
+        int size = Math.clamp(limit, 1, MAX_REVIEW_QUESTIONS);
+        List<QuestionForAttemptDto> questions = new ArrayList<>();
+        for (Long questionId : failedIds.stream().limit(size).toList()) {
+            questionDataService.getQuestionById(questionId).ifPresent(question ->
+                    questions.add(questionMapper.toAttemptDto(question, optionDataService.getOptionsByQuestionId(questionId))));
+        }
+        return questions;
+    }
+
+    @Override
+    public QuizAttemptResultDto submitReview(SubmitQuizAttemptDto dto, UserProfile user) throws MathtexpediaNotFoundException, MathtexpediaInvalidException, MathtexpediaUnauthorizedException {
+        logger.info("Submitting review for userId: {}", user.getId());
+
+        userAccountService.getOrProvision(user);
+
+        List<Long> questionIds = dto.getAnswers().stream()
+                .map(AttemptAnswerSubmissionDto::getQuestionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (questionIds.isEmpty() || questionIds.size() > MAX_REVIEW_QUESTIONS)
+            throw new MathtexpediaInvalidException("A review must have between 1 and " + MAX_REVIEW_QUESTIONS + " questions");
+
+        List<QuestionForCorrectionDto> questions = new ArrayList<>();
+        for (Long questionId : questionIds) {
+            Question question = questionDataService.getQuestionById(questionId)
+                    .filter(q -> q.getQuiz().isVisible())
+                    .orElseThrow(() -> new MathtexpediaNotFoundException("Question not found with id: " + questionId));
+            questions.add(questionMapper.toCorrectionDto(question, optionDataService.getOptionsByQuestionId(questionId)));
+        }
+
+        return correctAnswers(questions, dto);
+    }
+
     /** Los cuestionarios ocultos no existen para los no administradores. */
     private Quiz findAccessibleQuiz(long quizId, UserProfile user) throws MathtexpediaNotFoundException {
         boolean admin = UserRole.ADMIN.equals(user.getRole());
@@ -187,14 +238,14 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
                 .orElseThrow(() -> new MathtexpediaNotFoundException(QUIZ_NOT_FOUND_MESSAGE + quizId));
     }
 
-    private QuizAttemptResultDto correctAnswers(QuizForCorrectionDto quiz, SubmitQuizAttemptDto dto) {
+    private QuizAttemptResultDto correctAnswers(List<QuestionForCorrectionDto> questions, SubmitQuizAttemptDto dto) {
         QuizAttemptResultDto result = new QuizAttemptResultDto();
-        result.setTotalQuestions(quiz.getQuestions().size());
+        result.setTotalQuestions(questions.size());
 
         double rawScore = 0;
         List<AttemptAnswerResultDto> answers = new ArrayList<>();
 
-        for (QuestionForCorrectionDto question : quiz.getQuestions()) {
+        for (QuestionForCorrectionDto question : questions) {
             Long correctOptionId = question.getOptions().stream()
                     .filter(OptionDto::isCorrect)
                     .findFirst()

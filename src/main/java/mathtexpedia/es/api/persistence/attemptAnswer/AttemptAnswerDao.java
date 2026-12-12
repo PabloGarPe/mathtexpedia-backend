@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.attemptAnswer;
 
+import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
@@ -36,6 +37,26 @@ public class AttemptAnswerDao extends GenericJPADao implements AttemptAnswerData
 
         em.persist(attempt);
         return attempt;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> getFailedQuestionIds(long userId, Long subjectId) {
+        logger.trace("Finding failed question ids for user {} and subject {}", userId, subjectId);
+
+        TypedQuery<Long> query = em.createQuery(
+                "SELECT aa.question.id FROM AttemptAnswer aa " +
+                        "WHERE aa.attempt.user.id = :userId AND aa.isCorrect = false AND aa.selectedOption IS NOT NULL " +
+                        "AND aa.question.quiz.visible = true " +
+                        (subjectId != null ? "AND aa.question.quiz.subject.id = :subjectId " : "") +
+                        "GROUP BY aa.question.id " +
+                        "ORDER BY COUNT(aa) DESC, MAX(aa.attempt.submittedAt) DESC, aa.question.id ASC",
+                Long.class
+        );
+        query.setParameter("userId", userId);
+        if (subjectId != null)
+            query.setParameter("subjectId", subjectId);
+        return query.getResultList();
     }
 
     @Override
