@@ -29,6 +29,9 @@ public enum NotificationType {
             "Respuestas a tus comentarios", "Cuando alguien responde a un comentario tuyo"),
     COMMENT_ON_PDF(NotificationCategory.PERSONAL, ResourceType.PDF, true, true, Set.of(),
             "Comentarios en tus apuntes", "Cuando alguien comenta en un apunte del que eres autor"),
+    // La envía un trabajo diario, no un evento: solo a quien tiene racha viva y hoy no ha estudiado
+    STUDY_STREAK_REMINDER(NotificationCategory.PERSONAL, ResourceType.NONE, true, true, Set.of(),
+            "Recordatorio de racha", "Cuando tu racha de estudio está en peligro porque hoy aún no has estudiado"),
     // No configurable: es el único aviso de que un comentario propio no se ha publicado
     COMMENT_REJECTED(NotificationCategory.PERSONAL, ResourceType.PDF, false, true, Set.of(),
             "Comentarios rechazados", "Cuando se rechaza un comentario tuyo"),

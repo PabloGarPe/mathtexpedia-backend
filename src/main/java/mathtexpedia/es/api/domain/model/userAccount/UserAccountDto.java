@@ -47,6 +47,9 @@ public class UserAccountDto {
     @Schema(description = "Cuándo se cambió la foto por última vez; nulo si no tiene. Úsalo como clave de caché de la imagen", nullable = true)
     private Instant avatarUpdatedAt;
 
+    @Schema(description = "Si el usuario aparece, con su username, en las clasificaciones (cuestionarios y ligas). Por defecto false; se cambia con PUT /me/leaderboard")
+    private boolean leaderboardVisible;
+
     @Schema(description = "Estado del usuario", example = "ACTIVE")
     private UserStatus status;
 

@@ -10,10 +10,13 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
+import mathtexpedia.es.api.domain.model.userAccount.UpdateLeaderboardVisibilityDto;
 import mathtexpedia.es.api.domain.model.userAccount.UpdateUserAccountDto;
+import mathtexpedia.es.api.domain.model.streak.StudyStreakDto;
 import mathtexpedia.es.api.domain.model.userAccount.UserAccountDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.presentation.GenericController;
+import mathtexpedia.es.api.service.streak.StudyStreakService;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,9 +30,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserAccountController extends GenericController {
 
     private final UserAccountService userAccountService;
+    private final StudyStreakService studyStreakService;
 
-    public UserAccountController(UserAccountService userAccountService) {
+    public UserAccountController(UserAccountService userAccountService, StudyStreakService studyStreakService) {
         this.userAccountService = userAccountService;
+        this.studyStreakService = studyStreakService;
     }
 
     @Operation(summary = "Perfil del usuario autenticado", description = "Si es el primer acceso del usuario, crea su perfil a partir del JWT")
@@ -84,6 +89,39 @@ public class UserAccountController extends GenericController {
     ) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
         logger.debug("Called updateAvatar for user: {}", user);
         return ResponseEntity.ok(userAccountService.updateAvatar(user, file));
+    }
+
+    @Operation(summary = "Apunta o quita mi participación en las clasificaciones",
+            description = "Participar es voluntario: por defecto nadie aparece. Con visible=true se aparece, con el username, en la clasificación de cada cuestionario y en las ligas por asignatura; "
+                    + "con visible=false se deja de aparecer en todas a la vez (los intentos se conservan). Devuelve el perfil actualizado (leaderboardVisible)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Participación actualizada"),
+            @ApiResponse(responseCode = "400", description = "Falta visible, o se intenta apuntarse sin tener username"),
+            @ApiResponse(responseCode = "401", description = "No autenticado")
+    })
+    @PutMapping("/leaderboard")
+    public ResponseEntity<UserAccountDto> updateLeaderboardVisibility(
+            @RequestBody @Valid UpdateLeaderboardVisibilityDto dto,
+            @AuthenticationPrincipal UserProfile user
+    ) throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
+        logger.debug("Called updateLeaderboardVisibility for user: {} with dto: {}", user, dto);
+        return ResponseEntity.ok(userAccountService.updateLeaderboardVisibility(user, dto.getVisible()));
+    }
+
+    @Operation(summary = "Mi racha de estudio",
+            description = "Días seguidos, en hora de Madrid, con algún cuestionario entregado o algún PDF abierto. La racha sigue viva hasta que acaba el día: "
+                    + "si studiedToday es false y currentStreak > 0, hoy hay que estudiar para no perderla (a las 19:00 se avisa por notificación a quien la tenga de 2 días o más, si no la ha desactivado). "
+                    + "Cuenta también la actividad anterior a existir esta función. El repaso de fallos no se registra, así que no cuenta")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Racha del usuario autenticado"),
+            @ApiResponse(responseCode = "401", description = "No autenticado")
+    })
+    @GetMapping("/streak")
+    public ResponseEntity<StudyStreakDto> getMyStreak(
+            @AuthenticationPrincipal UserProfile user
+    ) throws MathtexpediaUnauthorizedException {
+        logger.debug("Called getMyStreak for user: {}", user);
+        return ResponseEntity.ok(studyStreakService.getMyStreak(user));
     }
 
     @Operation(summary = "Elimina mi foto de perfil",
