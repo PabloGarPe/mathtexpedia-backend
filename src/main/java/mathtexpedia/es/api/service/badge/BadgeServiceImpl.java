@@ -10,8 +10,11 @@ import mathtexpedia.es.api.domain.model.userAccount.UserStatus;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 import mathtexpedia.es.api.persistence.user.UserAccountDataService;
+import mathtexpedia.es.api.persistence.studyActivity.StudyActivityDataService;
 import mathtexpedia.es.api.persistence.userBadge.BadgeMetricsDataService;
 import mathtexpedia.es.api.persistence.userBadge.UserBadgeDataService;
+import mathtexpedia.es.api.service.streak.StudyStreakCalculator;
+import mathtexpedia.es.api.service.streak.StudyStreakServiceImpl;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -39,13 +43,16 @@ public class BadgeServiceImpl implements BadgeService {
     private final UserAccountDataService userAccountDataService;
     private final BadgeMetricsDataService badgeMetricsDataService;
     private final UserBadgeDataService userBadgeDataService;
+    private final StudyActivityDataService studyActivityDataService;
 
     public BadgeServiceImpl(UserAccountService userAccountService, UserAccountDataService userAccountDataService,
-                            BadgeMetricsDataService badgeMetricsDataService, UserBadgeDataService userBadgeDataService) {
+                            BadgeMetricsDataService badgeMetricsDataService, UserBadgeDataService userBadgeDataService,
+                            StudyActivityDataService studyActivityDataService) {
         this.userAccountService = userAccountService;
         this.userAccountDataService = userAccountDataService;
         this.badgeMetricsDataService = badgeMetricsDataService;
         this.userBadgeDataService = userBadgeDataService;
+        this.studyActivityDataService = studyActivityDataService;
     }
 
     @Override
@@ -82,6 +89,8 @@ public class BadgeServiceImpl implements BadgeService {
         metrics.put(BadgeMetric.PDF_VOTES, badgeMetricsDataService.countPdfVotes(userId));
         metrics.put(BadgeMetric.LEAGUE_PODIUMS, badgeMetricsDataService.countLeaguePodiums(userId));
         metrics.put(BadgeMetric.LEAGUE_WINS, badgeMetricsDataService.countLeagueWins(userId));
+        metrics.put(BadgeMetric.STUDY_STREAK, (long) StudyStreakCalculator
+                .calculate(studyActivityDataService.getStudyDays(userId), LocalDate.now(StudyStreakServiceImpl.ZONE)).getLongestStreak());
         metrics.put(BadgeMetric.PROFILE_COMPLETED, account.getProfileCompletedAt() != null ? 1L : 0L);
 
         Map<Badge, Instant> unlocked = new EnumMap<>(Badge.class);
