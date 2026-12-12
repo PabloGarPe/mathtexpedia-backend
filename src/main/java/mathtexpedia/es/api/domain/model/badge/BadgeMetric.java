@@ -33,6 +33,9 @@ public enum BadgeMetric {
     /** Veces que ha quedado primero en la liga mensual de una asignatura (meses ya cerrados). */
     LEAGUE_WINS,
 
+    /** Racha de estudio más larga que ha tenido, en días seguidos con cuestionarios entregados o PDFs abiertos. */
+    STUDY_STREAK,
+
     /** 1 si el perfil está completado, 0 si no. */
     PROFILE_COMPLETED
 }
