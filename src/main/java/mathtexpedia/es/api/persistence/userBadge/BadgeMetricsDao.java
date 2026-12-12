@@ -93,6 +93,18 @@ public class BadgeMetricsDao extends GenericJPADao implements BadgeMetricsDataSe
                 .setParameter(USER_ID, userId).getSingleResult();
     }
 
+    @Override
+    public long countLeaguePodiums(long userId) {
+        return em.createQuery("SELECT COUNT(r) FROM LeagueResult r WHERE r.userAccount.id = :userId", Long.class)
+                .setParameter(USER_ID, userId).getSingleResult();
+    }
+
+    @Override
+    public long countLeagueWins(long userId) {
+        return em.createQuery("SELECT COUNT(r) FROM LeagueResult r WHERE r.userAccount.id = :userId AND r.place = 1", Long.class)
+                .setParameter(USER_ID, userId).getSingleResult();
+    }
+
     private static Map<Long, Long> toMap(List<Object[]> rows) {
         Map<Long, Long> map = new HashMap<>();
         for (Object[] row : rows)

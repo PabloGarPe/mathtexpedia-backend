@@ -70,6 +70,13 @@ public class UserAccount {
     @Column(name = "avatar_updated_at")
     private Instant avatarUpdatedAt;
 
+    /**
+     * Si el usuario acepta aparecer, con su username, en las clasificaciones (la de cada cuestionario y las ligas). Por defecto no.
+     * El default de la columna hace que las filas existentes queden como no participantes al añadirla con {@code ddl-auto=update}.
+     */
+    @Column(name = "leaderboard_visible", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean leaderboardVisible;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserStatus status = UserStatus.ACTIVE;

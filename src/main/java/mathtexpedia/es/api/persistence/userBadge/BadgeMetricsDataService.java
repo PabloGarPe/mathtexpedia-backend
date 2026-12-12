@@ -18,4 +18,10 @@ public interface BadgeMetricsDataService {
     long countPublishedComments(long userId);
 
     long countPdfVotes(long userId);
+
+    /** Veces entre los tres primeros de la liga mensual de una asignatura. */
+    long countLeaguePodiums(long userId);
+
+    /** Veces primero en la liga mensual de una asignatura. */
+    long countLeagueWins(long userId);
 }
