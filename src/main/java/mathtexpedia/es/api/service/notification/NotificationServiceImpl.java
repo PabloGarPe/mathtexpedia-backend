@@ -6,6 +6,7 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.model.notification.ChannelType;
 import mathtexpedia.es.api.domain.model.notification.CreateAnnouncementDto;
 import mathtexpedia.es.api.domain.model.notification.MarkAllReadResultDto;
+import mathtexpedia.es.api.domain.model.notification.NotificationCategory;
 import mathtexpedia.es.api.domain.model.notification.NotificationDto;
 import mathtexpedia.es.api.domain.model.notification.UnreadCountDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,11 +53,12 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public Page<NotificationDto> getMyNotifications(UserProfile user, boolean unreadOnly, int page, int size) {
-        logger.info("Fetching notifications for user {} (unreadOnly: {}, page: {}, size: {})", user.getId(), unreadOnly, page, size);
+    public Page<NotificationDto> getMyNotifications(UserProfile user, boolean unreadOnly, NotificationCategory category, int page, int size) {
+        logger.info("Fetching notifications for user {} (unreadOnly: {}, category: {}, page: {}, size: {})",
+                user.getId(), unreadOnly, category, page, size);
 
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, MAX_PAGE_SIZE)));
-        return notificationDataService.getInbox(user.getId(), INBOX_CHANNEL, unreadOnly, pageRequest)
+        return notificationDataService.getInbox(user.getId(), INBOX_CHANNEL, unreadOnly, category, pageRequest)
                 .map(notificationMapper::toDto);
     }
 
@@ -63,7 +66,14 @@ public class NotificationServiceImpl implements NotificationService {
     public UnreadCountDto getUnreadCount(UserProfile user) {
         logger.debug("Counting unread notifications for user {}", user.getId());
 
-        return new UnreadCountDto(notificationDataService.countUnread(user.getId(), INBOX_CHANNEL));
+        Map<NotificationCategory, Long> counted = notificationDataService.countUnreadByCategory(user.getId(), INBOX_CHANNEL);
+        Map<NotificationCategory, Long> byCategory = new EnumMap<>(NotificationCategory.class);
+        for (NotificationCategory category : NotificationCategory.values())
+            byCategory.put(category, counted.getOrDefault(category, 0L));
+
+        // El total sale de la suma para que siempre cuadre con el desglose (una sola consulta)
+        long total = byCategory.values().stream().mapToLong(Long::longValue).sum();
+        return new UnreadCountDto(total, byCategory);
     }
 
     @Override

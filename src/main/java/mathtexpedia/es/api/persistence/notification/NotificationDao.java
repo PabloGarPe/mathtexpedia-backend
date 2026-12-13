@@ -4,6 +4,7 @@ import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import mathtexpedia.es.api.domain.model.notification.ChannelType;
 import mathtexpedia.es.api.domain.model.notification.DeliveryStatus;
+import mathtexpedia.es.api.domain.model.notification.NotificationCategory;
 import mathtexpedia.es.api.domain.model.notification.NotificationScope;
 import mathtexpedia.es.api.domain.model.notification.NotificationType;
 import mathtexpedia.es.api.domain.model.notification.ResourceType;
@@ -15,7 +16,11 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 @Repository
 public class NotificationDao extends GenericJPADao implements NotificationDataService {
@@ -109,11 +114,14 @@ public class NotificationDao extends GenericJPADao implements NotificationDataSe
 
     @Override
     @Transactional(readOnly = true)
-    public Page<NotificationDelivery> getInbox(String externalId, ChannelType channel, boolean unreadOnly, Pageable pageable) {
-        logger.trace("Getting notification inbox for user {} (unreadOnly: {})", externalId, unreadOnly);
+    public Page<NotificationDelivery> getInbox(String externalId, ChannelType channel, boolean unreadOnly,
+                                               NotificationCategory category, Pageable pageable) {
+        logger.trace("Getting notification inbox for user {} (unreadOnly: {}, category: {})", externalId, unreadOnly, category);
 
+        List<String> categoryTypes = category == null ? null : typeNamesOf(category);
         String where = "WHERE d.userAccount.externalId = :externalId AND d.channelName = :channel"
-                + (unreadOnly ? " AND d.readAt IS NULL" : "");
+                + (unreadOnly ? " AND d.readAt IS NULL" : "")
+                + (categoryTypes == null ? "" : " AND d.notification.typeName IN :types");
 
         TypedQuery<NotificationDelivery> query = em.createQuery(
                 "SELECT d FROM NotificationDelivery d JOIN FETCH d.notification " + where
@@ -121,13 +129,17 @@ public class NotificationDao extends GenericJPADao implements NotificationDataSe
                 NotificationDelivery.class);
         query.setParameter(EXTERNAL_ID_PARAM, externalId);
         query.setParameter(CHANNEL_PARAM, channel.name());
+        if (categoryTypes != null)
+            query.setParameter("types", categoryTypes);
         query.setFirstResult((int) pageable.getOffset());
         query.setMaxResults(pageable.getPageSize());
 
-        long total = em.createQuery("SELECT COUNT(d) FROM NotificationDelivery d " + where, Long.class)
+        TypedQuery<Long> totalQuery = em.createQuery("SELECT COUNT(d) FROM NotificationDelivery d " + where, Long.class)
                 .setParameter(EXTERNAL_ID_PARAM, externalId)
-                .setParameter(CHANNEL_PARAM, channel.name())
-                .getSingleResult();
+                .setParameter(CHANNEL_PARAM, channel.name());
+        if (categoryTypes != null)
+            totalQuery.setParameter("types", categoryTypes);
+        long total = totalQuery.getSingleResult();
 
         return new PageImpl<>(query.getResultList(), pageable, total);
     }
@@ -144,6 +156,40 @@ public class NotificationDao extends GenericJPADao implements NotificationDataSe
                 .setParameter(EXTERNAL_ID_PARAM, externalId)
                 .setParameter(CHANNEL_PARAM, channel.name())
                 .getSingleResult();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<NotificationCategory, Long> countUnreadByCategory(String externalId, ChannelType channel) {
+        logger.trace("Counting unread notifications by category for user {}", externalId);
+
+        List<Object[]> rows = em.createQuery("""
+                        SELECT d.notification.typeName, COUNT(d) FROM NotificationDelivery d
+                        WHERE d.userAccount.externalId = :externalId AND d.channelName = :channel AND d.readAt IS NULL
+                        GROUP BY d.notification.typeName
+                        """, Object[].class)
+                .setParameter(EXTERNAL_ID_PARAM, externalId)
+                .setParameter(CHANNEL_PARAM, channel.name())
+                .getResultList();
+
+        Map<NotificationCategory, Long> counts = new EnumMap<>(NotificationCategory.class);
+        for (Object[] row : rows) {
+            NotificationType type;
+            try {
+                type = NotificationType.valueOf((String) row[0]);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            counts.merge(type.category(), ((Number) row[1]).longValue(), Long::sum);
+        }
+        return counts;
+    }
+
+    private static List<String> typeNamesOf(NotificationCategory category) {
+        return Arrays.stream(NotificationType.values())
+                .filter(type -> type.category() == category)
+                .map(Enum::name)
+                .toList();
     }
 
     @Override
