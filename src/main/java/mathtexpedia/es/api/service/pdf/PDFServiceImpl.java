@@ -26,6 +26,7 @@ import mathtexpedia.es.api.persistence.pdf.PDF;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
 import mathtexpedia.es.api.persistence.pdfRating.PdfRatingDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
+import mathtexpedia.es.api.persistence.studyPath.StudyPathDataService;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
 import mathtexpedia.es.api.persistence.subjectSubscription.SubjectSubscriptionDataService;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
@@ -79,6 +80,7 @@ public class PDFServiceImpl implements PDFService {
     private final CurrentUser currentUser;
     private final AccessPolicy accessPolicy;
     private final PDFDerivatives derivatives;
+    private final StudyPathDataService studyPathDataService;
 
     public PDFServiceImpl(
             PDFDataService pdfDataService,
@@ -96,7 +98,8 @@ public class PDFServiceImpl implements PDFService {
             ApplicationEventPublisher eventPublisher,
             CurrentUser currentUser,
             AccessPolicy accessPolicy,
-            PDFDerivatives derivatives) {
+            PDFDerivatives derivatives,
+            StudyPathDataService studyPathDataService) {
         this.pdfDataService = pdfDataService;
         this.subjectUnitDataService = subjectUnitDataService;
         this.subjectDataService = subjectDataService;
@@ -113,6 +116,7 @@ public class PDFServiceImpl implements PDFService {
         this.currentUser = currentUser;
         this.accessPolicy = accessPolicy;
         this.derivatives = derivatives;
+        this.studyPathDataService = studyPathDataService;
     }
 
 
@@ -318,6 +322,8 @@ public class PDFServiceImpl implements PDFService {
 
         // Un autor no puede tener voto en su PDF: si se añade como autor a alguien que ya lo había votado, se borra su voto
         pdfRatingDataService.deleteByUsers(pdfId, authorIds(updated));
+
+        studyPathDataService.deleteByPdfIdOutsideSubject(pdfId, dto.getSubjectId());
 
         publishUpdateEvents(updated, previousAuthorIds, newKey != null);
 

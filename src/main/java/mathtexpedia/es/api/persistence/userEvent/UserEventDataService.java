@@ -3,6 +3,7 @@ package mathtexpedia.es.api.persistence.userEvent;
 import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,9 @@ public interface UserEventDataService {
     List<Long> getTopViewedPdfIds(int limit);
 
     List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit);
+
+    /** Última vez que el usuario abrió cada PDF indicado. Los que no ha abierto no aparecen en el mapa. */
+    Map<Long, Instant> getLastPdfViews(long userAccountId, Collection<Long> pdfIds);
 
     /** Si el usuario ha abierto el PDF al menos una vez. */
     boolean hasViewedPdf(long userAccountId, long pdfId);

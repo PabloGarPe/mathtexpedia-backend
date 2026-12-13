@@ -178,6 +178,21 @@ public class QuizAttemptDao extends GenericJPADao implements QuizAttemptDataServ
 
     @Override
     @Transactional(readOnly = true)
+    public List<QuizBestScore> getBestScores(long userId, Collection<Long> quizIds) {
+        if (quizIds == null || quizIds.isEmpty())
+            return List.of();
+
+        logger.trace("Getting best scores of user {} in {} quizzes", userId, quizIds.size());
+
+        return em.createQuery(
+                "SELECT new mathtexpedia.es.api.persistence.quizAttempt.QuizBestScore(a.quiz.id, MAX(a.score), MAX(a.submittedAt)) " +
+                        "FROM QuizAttempt a WHERE a.user.id = :userId AND a.quiz.id IN :quizIds GROUP BY a.quiz.id",
+                QuizBestScore.class
+        ).setParameter(USER_ID_PARAM, userId).setParameter("quizIds", quizIds).getResultList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Long> getMostAttemptedQuizIds(int limit, boolean visibleOnly) {
         logger.trace("Getting top {} most attempted quizzes", limit);
 

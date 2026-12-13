@@ -25,6 +25,7 @@ import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subjectSubscription.SubjectSubscriptionDataService;
+import mathtexpedia.es.api.persistence.studyPath.StudyPathDataService;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
@@ -70,6 +71,7 @@ public class QuizServiceImpl implements QuizService {
     private final CurrentUser currentUser;
     private final SubjectSubscriptionDataService subscriptionDataService;
     private final UserAccountService userAccountService;
+    private final StudyPathDataService studyPathDataService;
 
     public QuizServiceImpl(
             QuizDataService quizDataService,
@@ -86,7 +88,8 @@ public class QuizServiceImpl implements QuizService {
             ApplicationEventPublisher eventPublisher,
             CurrentUser currentUser,
             SubjectSubscriptionDataService subscriptionDataService,
-            UserAccountService userAccountService) {
+            UserAccountService userAccountService,
+            StudyPathDataService studyPathDataService) {
         this.quizDataService = quizDataService;
         this.quizAttemptDataService = quizAttemptDataService;
         this.attemptAnswerDataService = attemptAnswerDataService;
@@ -102,6 +105,7 @@ public class QuizServiceImpl implements QuizService {
         this.currentUser = currentUser;
         this.subscriptionDataService = subscriptionDataService;
         this.userAccountService = userAccountService;
+        this.studyPathDataService = studyPathDataService;
     }
 
     @Override
@@ -245,6 +249,7 @@ public class QuizServiceImpl implements QuizService {
 
         try {
             Quiz updated = quizDataService.update(toUpdate);
+            studyPathDataService.deleteByQuizIdOutsideSubject(quizId, dto.getSubjectId());
             return toDtos(List.of(updated)).get(0);
         } catch (PersistenceException e) {
             throw new MathtexpediaConflictException("Error updating Quiz: " + e.getMessage(), e);
