@@ -2,6 +2,7 @@ package mathtexpedia.es.api.presentation;
 
 import mathtexpedia.es.api.domain.exception.*;
 import mathtexpedia.es.api.domain.model.access.AccessErrorDto;
+import mathtexpedia.es.api.domain.model.error.FieldErrorDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.domain.security.UserRole;
 import org.slf4j.Logger;
@@ -120,6 +121,14 @@ public class GenericController {
         logErrorAndHttpResponse(e, "404", Level.ERROR);
 
         return new ResponseEntity<>(new HttpHeaders(), HttpStatus.NOT_FOUND);
+    }
+
+    /** Más específica que {@link MathtexpediaInvalidException}: el 400 lleva un cuerpo que dice qué campo falla. */
+    @ExceptionHandler(MathtexpediaInvalidFieldException.class)
+    protected ResponseEntity<FieldErrorDto> handleMathtexpediaInvalidFieldException(MathtexpediaInvalidFieldException e) {
+        logErrorAndHttpResponse(e, "400", Level.WARN);
+
+        return ResponseEntity.badRequest().body(new FieldErrorDto(e.getField(), e.getDetail()));
     }
 
     @ExceptionHandler(MathtexpediaInvalidException.class)

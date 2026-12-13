@@ -12,7 +12,7 @@ import mathtexpedia.es.api.domain.model.pdf.PDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.subject.SubjectDetailDto;
 import mathtexpedia.es.api.domain.model.subject.SubjectFilter;
-import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDto;
+import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDetailDto;
 import mathtexpedia.es.api.infrastructure.application.PublicEndpoint;
 import mathtexpedia.es.api.presentation.GenericController;
 import mathtexpedia.es.api.service.pdf.PDFService;
@@ -80,27 +80,27 @@ public class PublicSubjectController extends GenericController implements Public
         return subject.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "Obtiene los temas de una asignatura", security = { @SecurityRequirement })
+    @Operation(summary = "Obtiene los temas de una asignatura", description = "Cada tema trae los slugs de sus herramientas (tools), así la ficha de la asignatura no necesita una petición por tema", security = { @SecurityRequirement })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lista de temas obtenida"),
             @ApiResponse(responseCode = "404", description = "No existe ninguna asignatura con ese ID")
     })
     @GetMapping("/{id}/units")
-    public ResponseEntity<List<SubjectUnitDto>> getSubjectUnits(
+    public ResponseEntity<List<SubjectUnitDetailDto>> getSubjectUnits(
             @Parameter(description = "ID de la asignatura", required = true)
             @PathVariable long id
     ) throws MathtexpediaNotFoundException {
-        List<SubjectUnitDto> subjectUnits = subjectUnitService.getSubjectsUnitsBySubjectId(id);
+        List<SubjectUnitDetailDto> subjectUnits = subjectUnitService.getSubjectsUnitsBySubjectId(id);
         return ResponseEntity.ok(subjectUnits);
     }
 
     @Operation(summary = "Obtiene un tema de una asignatura por su ID", security = { @SecurityRequirement })
     @GetMapping("/unit/{id}")
-    public ResponseEntity<SubjectUnitDto> getSubjectUnit(
+    public ResponseEntity<SubjectUnitDetailDto> getSubjectUnit(
             @Parameter(description = "ID del tema", required = true)
             @PathVariable long id
     ) {
-        Optional<SubjectUnitDto> subjectUnit = subjectUnitService.getSubjectUnit(id);
+        Optional<SubjectUnitDetailDto> subjectUnit = subjectUnitService.getSubjectUnit(id);
         return subjectUnit.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
