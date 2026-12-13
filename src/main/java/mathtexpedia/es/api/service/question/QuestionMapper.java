@@ -4,6 +4,7 @@ import mathtexpedia.es.api.domain.model.option.OptionDto;
 import mathtexpedia.es.api.domain.model.option.OptionExportableDto;
 import mathtexpedia.es.api.domain.model.option.OptionForAttemptDto;
 import mathtexpedia.es.api.domain.model.question.*;
+import mathtexpedia.es.api.domain.model.quizAttempt.ReviewQuestionDto;
 import mathtexpedia.es.api.persistence.option.Option;
 import mathtexpedia.es.api.persistence.question.Question;
 import mathtexpedia.es.api.service.option.OptionMapper;
@@ -44,6 +45,22 @@ public class QuestionMapper {
                 question.getExplanation(),
                 question.getPosition(),
                 question.getQuiz().getId()
+        );
+    }
+
+    public ReviewQuestionDto toReviewDto(Question question, List<Option> options) {
+        List<OptionForAttemptDto> optionsForAttempt = options.stream()
+                .map(optionMapper::toAttemptDto)
+                .toList();
+
+        return new ReviewQuestionDto(
+                question.getId(),
+                question.getText(),
+                question.getType(),
+                question.getPosition(),
+                question.getQuiz().getId(),
+                question.getQuiz().getName(),
+                optionsForAttempt
         );
     }
 
