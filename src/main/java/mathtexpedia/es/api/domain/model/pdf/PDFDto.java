@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import mathtexpedia.es.api.domain.model.access.AccessLevel;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfRatingSummaryDto;
 import mathtexpedia.es.api.domain.model.subject.SubjectDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDto;
@@ -43,4 +44,23 @@ public class PDFDto {
 
     @Schema(description = "Resumen público de valoraciones (👍/👎). Nunca dice quién votó")
     private PdfRatingSummaryDto rating;
+
+    @Schema(description = "Quién puede ver el PDF completo")
+    private AccessLevel accessLevel;
+
+    @Schema(description = "Páginas de vista previa configuradas; 0 = sin vista previa", example = "3")
+    private int previewPages;
+
+    @Schema(description = "Si GET /public/pdf/{id}/preview devuelve algo. Es false con previewPages = 0, en PDFs de una página "
+            + "o si el fichero no se ha podido procesar")
+    private boolean hasPreview;
+
+    @Schema(description = "Resumen público (Markdown + LaTeX)", nullable = true)
+    private String summary;
+
+    @Schema(description = "Índice del documento, sacado de los marcadores del PDF. Vacío si no tiene")
+    private List<OutlineEntry> outline;
+
+    @Schema(description = "Número de páginas. Nulo si el fichero no se ha podido procesar", nullable = true, example = "12")
+    private Integer pageCount;
 }

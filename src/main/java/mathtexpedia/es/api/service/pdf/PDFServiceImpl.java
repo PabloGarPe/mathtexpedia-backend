@@ -4,6 +4,7 @@ import jakarta.persistence.PersistenceException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
+import mathtexpedia.es.api.domain.exception.MathtexpediaPlanRequiredException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.event.PdfAuthorsAddedEvent;
 import mathtexpedia.es.api.domain.event.PdfCreatedEvent;
@@ -13,6 +14,7 @@ import mathtexpedia.es.api.domain.model.notification.ResourceType;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFContent;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
+import mathtexpedia.es.api.domain.model.pdf.PDFPreview;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfRatingSummaryDto;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
@@ -31,6 +33,7 @@ import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 import mathtexpedia.es.api.persistence.user.UserAccountDataService;
 import mathtexpedia.es.api.persistence.userEvent.UserEventDataService;
+import mathtexpedia.es.api.service.access.AccessPolicy;
 import mathtexpedia.es.api.service.pdfRating.PdfRatingService;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import mathtexpedia.es.api.service.userEvent.UserEventService;
@@ -40,6 +43,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -73,6 +77,8 @@ public class PDFServiceImpl implements PDFService {
     private final PdfRatingDataService pdfRatingDataService;
     private final ApplicationEventPublisher eventPublisher;
     private final CurrentUser currentUser;
+    private final AccessPolicy accessPolicy;
+    private final PDFDerivatives derivatives;
 
     public PDFServiceImpl(
             PDFDataService pdfDataService,
@@ -88,7 +94,9 @@ public class PDFServiceImpl implements PDFService {
             PdfRatingService pdfRatingService,
             PdfRatingDataService pdfRatingDataService,
             ApplicationEventPublisher eventPublisher,
-            CurrentUser currentUser) {
+            CurrentUser currentUser,
+            AccessPolicy accessPolicy,
+            PDFDerivatives derivatives) {
         this.pdfDataService = pdfDataService;
         this.subjectUnitDataService = subjectUnitDataService;
         this.subjectDataService = subjectDataService;
@@ -103,6 +111,8 @@ public class PDFServiceImpl implements PDFService {
         this.pdfRatingDataService = pdfRatingDataService;
         this.eventPublisher = eventPublisher;
         this.currentUser = currentUser;
+        this.accessPolicy = accessPolicy;
+        this.derivatives = derivatives;
     }
 
 
@@ -152,10 +162,12 @@ public class PDFServiceImpl implements PDFService {
     }
 
     @Override
-    public PDFContent getPDFContent(long pdfId, UserProfile user) throws MathtexpediaNotFoundException {
-        logger.info("Fetching content of PDF with id: {} for user: {}", pdfId, user.getId());
+    public PDFContent getPDFContent(long pdfId, UserProfile user) throws MathtexpediaNotFoundException,
+            MathtexpediaUnauthorizedException, MathtexpediaPlanRequiredException {
+        logger.info("Fetching content of PDF with id: {} for user: {}", pdfId, user == null ? "anonymous" : user.getId());
 
         PDF pdf = findByIdOrThrow(pdfId);
+        accessPolicy.checkFullAccess(pdf.getAccessLevel(), user, isAuthor(pdf, user));
 
         PDFContent content = pdfStoragePort.download(pdf.getS3Key())
                 .orElseThrow(() -> {
@@ -163,8 +175,30 @@ public class PDFServiceImpl implements PDFService {
                     return new MathtexpediaNotFoundException("PDF content not available for id: " + pdfId);
                 });
 
-        recordViewEvent(pdf, user);
+        if (user != null)
+            recordViewEvent(pdf, user);
         return content;
+    }
+
+    @Override
+    public PDFDto getPDF(long pdfId) throws MathtexpediaNotFoundException {
+        logger.info("Fetching PDF with id: {}", pdfId);
+
+        return toDtos(List.of(findByIdOrThrow(pdfId))).getFirst();
+    }
+
+    @Override
+    public PDFPreview getPreview(long pdfId) throws MathtexpediaNotFoundException {
+        String key = findByIdOrThrow(pdfId).getPreviewS3Key();
+        if (key == null)
+            throw new MathtexpediaNotFoundException("PDF has no preview, id: " + pdfId);
+
+        String version = key.substring(key.lastIndexOf('/') + 1, key.lastIndexOf('.'));
+        return new PDFPreview(version, () -> pdfStoragePort.download(key));
+    }
+
+    private boolean isAuthor(PDF pdf, UserProfile user) {
+        return user != null && pdf.getAuthors().stream().anyMatch(a -> Objects.equals(a.getExternalId(), user.getId()));
     }
 
     @Override
@@ -207,15 +241,18 @@ public class PDFServiceImpl implements PDFService {
         String key = newKey();
         pdf.setS3Key(key);
 
-        upload(key, file);
+        byte[] content = read(file);
+        upload(key, content);
 
         try {
+            derivatives.generate(pdf, content);
             PDF created = pdfDataService.createPDF(pdf);
             eventPublisher.publishEvent(new PdfCreatedEvent(
                     created.getId(), authorIds(created), currentUser.externalIdOrNull()));
             return pdfMapper.toDto(created, 0, PdfRatingSummaryDto.empty());
         } catch (RuntimeException e) {
             safeDelete(key);
+            safeDelete(pdf.getPreviewS3Key());
             if (e instanceof PersistenceException)
                 throw new MathtexpediaConflictException("Error creating PDF: " + e.getMessage(), e);
             throw e;
@@ -240,6 +277,9 @@ public class PDFServiceImpl implements PDFService {
 
         Set<Long> previousAuthorIds = new HashSet<>(authorIds(toUpdate));
 
+        int previousPreviewPages = toUpdate.getPreviewPages();
+        String oldPreviewKey = toUpdate.getPreviewS3Key();
+
         pdfMapper.updateEntity(toUpdate, dto);
         toUpdate.setLastTimeEdited(new Date());
         resolveSubjectAndUnit(toUpdate, dto.getSubjectId(), dto.getSubjectUnitId());
@@ -247,26 +287,34 @@ public class PDFServiceImpl implements PDFService {
 
         String oldKey = toUpdate.getS3Key();
         String newKey = null;
-
-        if (replaceFile) {
-            newKey = newKey();
-            upload(newKey, file);
-            toUpdate.setS3Key(newKey);
-        }
+        boolean regenerate = replaceFile || toUpdate.getPreviewPages() != previousPreviewPages;
 
         PDF updated;
         try {
+            if (replaceFile) {
+                byte[] content = read(file);
+                newKey = newKey();
+                upload(newKey, content);
+                toUpdate.setS3Key(newKey);
+                derivatives.generate(toUpdate, content);
+            } else if (regenerate) {
+                regenerateFromStorage(toUpdate);
+            }
+
             updated = pdfDataService.updatePDF(toUpdate);
         } catch (RuntimeException e) {
-            if (newKey != null)
-                safeDelete(newKey);
+            safeDelete(newKey);
+            if (!Objects.equals(toUpdate.getPreviewS3Key(), oldPreviewKey))
+                safeDelete(toUpdate.getPreviewS3Key());
             if (e instanceof PersistenceException)
                 throw new MathtexpediaConflictException("Error updating PDF: " + e.getMessage(), e);
             throw e;
         }
 
-        if (newKey != null)
+        if (replaceFile)
             safeDelete(oldKey);
+        if (regenerate)
+            safeDelete(oldPreviewKey);
 
         // Un autor no puede tener voto en su PDF: si se añade como autor a alguien que ya lo había votado, se borra su voto
         pdfRatingDataService.deleteByUsers(pdfId, authorIds(updated));
@@ -282,9 +330,11 @@ public class PDFServiceImpl implements PDFService {
 
         PDF toDelete = findByIdOrThrow(pdfId);
         String key = toDelete.getS3Key();
+        String previewKey = toDelete.getPreviewS3Key();
 
         pdfDataService.deletePDF(toDelete);
         safeDelete(key);
+        safeDelete(previewKey);
 
         eventPublisher.publishEvent(new ResourceDeletedEvent(ResourceType.PDF, pdfId));
     }
@@ -447,15 +497,37 @@ public class PDFServiceImpl implements PDFService {
         }
     }
 
-    private void upload(String key, MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            pdfStoragePort.upload(key, in, file.getSize());
+    private byte[] read(MultipartFile file) {
+        try {
+            return file.getBytes();
         } catch (IOException e) {
             throw new UncheckedIOException("Error reading uploaded file", e);
         }
     }
 
+    private void upload(String key, byte[] content) {
+        pdfStoragePort.upload(key, new ByteArrayInputStream(content), content.length);
+    }
+
+    private void regenerateFromStorage(PDF pdf) {
+        PDFContent stored = pdfStoragePort.download(pdf.getS3Key()).orElse(null);
+        if (stored == null) {
+            logger.warn("PDF {} exists in DB but not in S3 (key {})", pdf.getId(), pdf.getS3Key());
+            derivatives.clear(pdf);
+            return;
+        }
+
+        try (InputStream in = stored.stream()) {
+            derivatives.generate(pdf, in.readAllBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Error reading stored PDF", e);
+        }
+    }
+
     private void safeDelete(String key) {
+        if (key == null)
+            return;
+
         try {
             pdfStoragePort.delete(key);
         } catch (RuntimeException e) {

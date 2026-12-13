@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.service.pdf;
 
+import mathtexpedia.es.api.domain.model.access.AccessLevel;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfRatingSummaryDto;
@@ -31,6 +32,7 @@ public class PDFMapper {
         PDF pdf = new PDF();
         pdf.setName(dto.getName());
         pdf.setDescription(dto.getDescription());
+        applyVisibility(pdf, dto.getAccessLevel(), dto.getPreviewPages(), dto.getSummary());
         return pdf;
     }
 
@@ -38,6 +40,17 @@ public class PDFMapper {
     public void updateEntity(PDF target, UpdatePDFDto dto) {
         target.setName(dto.getName());
         target.setDescription(dto.getDescription());
+        applyVisibility(target, dto.getAccessLevel(), dto.getPreviewPages(), dto.getSummary());
+    }
+
+    /** Los campos nulos no cambian nada, para no pisar los valores con un cliente que todavía no los envía. */
+    private void applyVisibility(PDF target, AccessLevel accessLevel, Integer previewPages, String summary) {
+        if (accessLevel != null)
+            target.setAccessLevel(accessLevel);
+        if (previewPages != null)
+            target.setPreviewPages(previewPages);
+        if (summary != null)
+            target.setSummary(summary.isBlank() ? null : summary.strip());
     }
 
     public PDFDto toDto(PDF pdf, long viewCount, PdfRatingSummaryDto rating) {
@@ -55,7 +68,13 @@ public class PDFMapper {
                 authorNames.size() > 1 ? authorNames.subList(1, authorNames.size()) : List.of(),
                 authors.stream().map(userAccountMapper::toAuthorDto).toList(),
                 viewCount,
-                rating
+                rating,
+                pdf.getAccessLevel(),
+                pdf.getPreviewPages(),
+                pdf.getPreviewS3Key() != null,
+                pdf.getSummary(),
+                pdf.getOutline() != null ? pdf.getOutline() : List.of(),
+                pdf.getPageCount()
         );
     }
 }

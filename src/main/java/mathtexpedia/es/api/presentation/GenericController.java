@@ -1,6 +1,7 @@
 package mathtexpedia.es.api.presentation;
 
 import mathtexpedia.es.api.domain.exception.*;
+import mathtexpedia.es.api.domain.model.access.AccessErrorDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.domain.security.UserRole;
 import org.slf4j.Logger;
@@ -105,6 +106,13 @@ public class GenericController {
         logErrorAndHttpResponse(e, "403", Level.ERROR);
 
         return new ResponseEntity<>(new HttpHeaders(), HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(MathtexpediaPlanRequiredException.class)
+    protected ResponseEntity<AccessErrorDto> handleMathtexpediaPlanRequiredException(MathtexpediaPlanRequiredException e) {
+        logErrorAndHttpResponse(e, "403", Level.INFO);
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new AccessErrorDto(MathtexpediaPlanRequiredException.CODE));
     }
 
     @ExceptionHandler(MathtexpediaNotFoundException.class)

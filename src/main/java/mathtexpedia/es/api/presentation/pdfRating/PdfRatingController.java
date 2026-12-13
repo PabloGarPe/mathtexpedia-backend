@@ -53,7 +53,7 @@ public class PdfRatingController extends GenericController {
 
     @Operation(summary = "Voto un PDF o cambio mi voto",
             description = "Idempotente: votar de nuevo sustituye el voto anterior. Solo puede votar quien haya abierto el PDF "
-                    + "(GET /pdf/{pdfId}) al menos una vez y no sea su autor. Devuelve la valoración recalculada")
+                    + "(GET /public/pdf/{pdfId}/content con JWT) al menos una vez y no sea su autor. Devuelve la valoración recalculada")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Voto guardado; valoración actualizada del PDF"),
             @ApiResponse(responseCode = "400", description = "Cuerpo inválido (voto ausente o distinto de LIKE/DISLIKE)"),

@@ -32,4 +32,13 @@ public interface PDFDataService {
     List<PDF> getByIds(Collection<Long> pdfIds);
 
     Optional<PDF> findByNameAndSubjectId(String name, Long subjectId);
+
+    /** PDFs cuyo fichero todavía no se ha procesado (sin número de páginas). */
+    List<PDF> getUnprocessed();
+
+    /**
+     * Guarda solo los datos derivados del fichero. No hace nada y devuelve {@code false} si el PDF ya no existe o si
+     * han cambiado su fichero o sus páginas de vista previa.
+     */
+    boolean saveDerivatives(PDF processed);
 }
