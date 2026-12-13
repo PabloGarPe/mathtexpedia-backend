@@ -30,6 +30,9 @@ public interface QuizService {
 
     Optional<QuizDto> getQuiz(long id, boolean includeHidden);
 
+    /** Ficha pública: vacío si no existe o está oculto. */
+    Optional<QuizDetailDto> getPublicQuiz(long id);
+
     List<QuizDto> getQuizzesBySubjectUnit(long subjectUnitId, boolean includeHidden) throws MathtexpediaNotFoundException;
 
     List<QuizDto> getQuizzesBySubject(long subjectId, boolean includeHidden) throws MathtexpediaNotFoundException;

@@ -9,6 +9,8 @@ public interface QuestionDataService {
 
     Optional<Question> getQuestionById(Long id);
 
+    long countByQuizId(Long quizId);
+
     Question create(Question question);
 
     Question update(Question question);

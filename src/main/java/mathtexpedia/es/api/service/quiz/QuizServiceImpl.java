@@ -150,6 +150,12 @@ public class QuizServiceImpl implements QuizService {
     }
 
     @Override
+    public Optional<QuizDetailDto> getPublicQuiz(long id) {
+        return getQuiz(id, false)
+                .map(quiz -> new QuizDetailDto(quiz, questionDataService.countByQuizId(id)));
+    }
+
+    @Override
     public List<QuizDto> getQuizzesBySubjectUnit(long subjectUnitId, boolean includeHidden) throws MathtexpediaNotFoundException {
         logger.info("Fetching quizzes for subject unit with id: {}", subjectUnitId);
 
