@@ -53,4 +53,9 @@ public class UpdatePDFDto {
             example = "[\"autor@mathtexpedia.es\", \"coautor@mathtexpedia.es\"]")
     @NotEmpty
     private List<@NotBlank String> authorEmails;
+
+    @Schema(description = "Palabras clave de la apunte para el buscador (opcional, solo admin). Se recortan, se descartan las vacías y se quitan los duplicados "
+            + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En la edición, nulo conserva las actuales y una lista (también vacía) las reemplaza todas.", nullable = true,
+            example = "[\"PyE\", \"Estadística\"]")
+    private List<String> keywords;
 }

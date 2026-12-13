@@ -51,6 +51,11 @@ public class CreatePDFDto {
     @NotEmpty
     private List<@NotBlank String> authorEmails;
 
+    @Schema(description = "Palabras clave de la apunte para el buscador (opcional, solo admin). Se recortan, se descartan las vacías y se quitan los duplicados "
+            + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En el alta, nulo o vacío la deja sin palabras clave.", nullable = true,
+            example = "[\"PyE\", \"Estadística\"]")
+    private List<String> keywords;
+
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();

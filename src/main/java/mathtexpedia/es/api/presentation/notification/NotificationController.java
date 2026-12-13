@@ -11,6 +11,7 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.notification.CreateAnnouncementDto;
 import mathtexpedia.es.api.domain.model.notification.MarkAllReadResultDto;
+import mathtexpedia.es.api.domain.model.notification.NotificationCategory;
 import mathtexpedia.es.api.domain.model.notification.NotificationDto;
 import mathtexpedia.es.api.domain.model.notification.NotificationPreferenceDto;
 import mathtexpedia.es.api.domain.model.notification.UnreadCountDto;
@@ -45,12 +46,16 @@ public class NotificationController extends GenericController {
             description = "Bandeja del usuario autenticado, de la más reciente a la más antigua. No modifica la cuenta del usuario")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página de notificaciones"),
+            @ApiResponse(responseCode = "400", description = "Categoría desconocida"),
             @ApiResponse(responseCode = "401", description = "No autenticado")
     })
     @GetMapping
     public Page<NotificationDto> getMyNotifications(
             @Parameter(description = "Si es true, solo las no leídas")
             @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @Parameter(description = "Si se indica, solo las de esa categoría (CONTENT, PERSONAL o SYSTEM). Se combina con unreadOnly. "
+                    + "Sin ella, todas")
+            @RequestParam(required = false) NotificationCategory category,
             @Parameter(description = "Número de página, empezando en 0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Tamaño de página (por defecto 20, máximo 50)")
@@ -58,13 +63,13 @@ public class NotificationController extends GenericController {
             @AuthenticationPrincipal UserProfile user) {
         logger.debug("Called getMyNotifications for user {}", user.getId());
 
-        return notificationService.getMyNotifications(user, unreadOnly, page, size);
+        return notificationService.getMyNotifications(user, unreadOnly, category, page, size);
     }
 
     @Operation(summary = "Número de notificaciones sin leer",
             description = "Pensado para el polling de la campanita (recomendado cada 60 s con la pestaña visible). Es una consulta muy ligera y no modifica la cuenta del usuario")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Número de notificaciones sin leer"),
+            @ApiResponse(responseCode = "200", description = "Número de notificaciones sin leer, en total y por categoría"),
             @ApiResponse(responseCode = "401", description = "No autenticado")
     })
     @GetMapping("/unread-count")

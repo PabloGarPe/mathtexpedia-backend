@@ -7,6 +7,7 @@ import mathtexpedia.es.api.domain.model.subject.SubjectDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDto;
 
 import java.time.Instant;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -43,4 +44,8 @@ public class QuizDto {
     @Schema(description = "Número total de veces que se ha hecho el cuestionario (todos los usuarios; cada envío cuenta, aunque sea del mismo usuario). 0 si nadie lo ha hecho",
             example = "128", accessMode = Schema.AccessMode.READ_ONLY)
     private long attemptCount;
+
+    @Schema(description = "Palabras clave de la cuestionario para el buscador (abreviaturas, variantes, profesores…). La web no las muestra, "
+            + "pero van en la respuesta de la API y las puede ver cualquiera. Lista vacía si no tiene")
+    private List<String> keywords;
 }

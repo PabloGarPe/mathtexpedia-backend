@@ -69,6 +69,11 @@ public class PDF {
     @Column(length = 2000)
     private String summary;
 
+    /** Palabras clave para el buscador. Se muestran en la API, no en la web. El default hace que las filas existentes queden vacías. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "keywords", nullable = false, columnDefinition = "text[] not null default '{}'")
+    private List<String> keywords = new ArrayList<>();
+
     /** Nulo mientras no se haya podido procesar el fichero. */
     @Column(name = "page_count")
     private Integer pageCount;

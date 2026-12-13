@@ -3,11 +3,15 @@ package mathtexpedia.es.api.persistence.quiz;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import mathtexpedia.es.api.domain.model.quiz.Difficulty;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "quiz")
@@ -42,6 +46,11 @@ public class Quiz {
     /** Primera vez que se hizo visible. Solo esa primera publicación notifica a los usuarios. */
     @Column(name = "published_at")
     private Instant publishedAt;
+
+    /** Palabras clave para el buscador. Se muestran en la API, no en la web. El default hace que las filas existentes queden vacías. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "keywords", nullable = false, columnDefinition = "text[] not null default '{}'")
+    private List<String> keywords = new ArrayList<>();
 
     @ManyToOne
     @JoinColumn(name = "subject_id", nullable = false)

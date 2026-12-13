@@ -22,4 +22,9 @@ public class UpdateSubjectDto {
     @Schema(description = "Colocaciones de la asignatura en grados (opcional). En la edición, nulo conserva las colocaciones actuales y una lista (también vacía) las reemplaza todas", nullable = true)
     @Valid
     private List<SubjectPlacementDto> placements;
+
+    @Schema(description = "Palabras clave de la asignatura para el buscador (opcional, solo admin). Se recortan, se descartan las vacías y se quitan los duplicados "
+            + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En la edición, nulo conserva las actuales y una lista (también vacía) las reemplaza todas.", nullable = true,
+            example = "[\"PyE\", \"Estadística\"]")
+    private List<String> keywords;
 }

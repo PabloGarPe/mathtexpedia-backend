@@ -63,4 +63,8 @@ public class PDFDto {
 
     @Schema(description = "Número de páginas. Nulo si el fichero no se ha podido procesar", nullable = true, example = "12")
     private Integer pageCount;
+
+    @Schema(description = "Palabras clave de la apunte para el buscador (abreviaturas, variantes, profesores…). La web no las muestra, "
+            + "pero van en la respuesta de la API y las puede ver cualquiera. Lista vacía si no tiene")
+    private List<String> keywords;
 }

@@ -1,6 +1,7 @@
 package mathtexpedia.es.api.persistence.notification;
 
 import mathtexpedia.es.api.domain.model.notification.ChannelType;
+import mathtexpedia.es.api.domain.model.notification.NotificationCategory;
 import mathtexpedia.es.api.domain.model.notification.NotificationType;
 import mathtexpedia.es.api.domain.model.notification.ResourceType;
 import org.springframework.data.domain.Page;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Map;
 
 public interface NotificationDataService {
 
@@ -30,10 +32,18 @@ public interface NotificationDataService {
                     Collection<Long> degreeIds, Long subjectId, boolean onlySubscribers,
                     String excludedExternalId, Collection<Long> excludedUserIds);
 
-    /** Bandeja del usuario, de más reciente a más antigua. */
-    Page<NotificationDelivery> getInbox(String externalId, ChannelType channel, boolean unreadOnly, Pageable pageable);
+    /**
+     * Bandeja del usuario, de más reciente a más antigua.
+     *
+     * @param category si no es {@code null}, solo las notificaciones de esa categoría
+     */
+    Page<NotificationDelivery> getInbox(String externalId, ChannelType channel, boolean unreadOnly,
+                                        NotificationCategory category, Pageable pageable);
 
     long countUnread(String externalId, ChannelType channel);
+
+    /** Sin leer por categoría. Solo trae las categorías que tienen alguna; el resto es 0. */
+    Map<NotificationCategory, Long> countUnreadByCategory(String externalId, ChannelType channel);
 
     /** @return true si la entrega existe y es del usuario (esté leída o no) */
     boolean existsDelivery(long deliveryId, String externalId);

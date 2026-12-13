@@ -8,9 +8,9 @@ import jakarta.validation.Valid;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
-import mathtexpedia.es.api.domain.model.question.QuestionForAttemptDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.QuizAttemptResultDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.ReviewMode;
+import mathtexpedia.es.api.domain.model.quizAttempt.ReviewQuestionDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.SubmitQuizAttemptDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.QuizAttemptDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.QuizAttemptStatsDto;
@@ -60,11 +60,11 @@ public class QuizAttemptController extends GenericController {
 
     @Operation(summary = "Obtener preguntas para repasar mis fallos",
             description = "Preguntas que el usuario autenticado ha respondido mal en cuestionarios visibles (las no respondidas no cuentan como fallo). Con subjectId, solo las de esa asignatura; sin él, de todas. " +
-                    "mode=MOST_FAILED (por defecto) devuelve primero las más falladas; mode=ANY_FAILED, una selección aleatoria de las falladas alguna vez. Lista vacía si no hay fallos. Para corregirlo usar POST /attempts/review")
+                    "mode=MOST_FAILED (por defecto) devuelve primero las más falladas; mode=ANY_FAILED, una selección aleatoria de las falladas alguna vez. Cada pregunta trae el cuestionario del que viene (quizId y quizName). Lista vacía si no hay fallos. Para corregirlo usar POST /attempts/review")
     @ApiResponse(responseCode = "200", description = "Preguntas a repasar, sin la opción correcta")
     @ApiResponse(responseCode = "401", description = "Usuario no autenticado")
     @GetMapping("/review")
-    public List<QuestionForAttemptDto> getReviewQuestions(
+    public List<ReviewQuestionDto> getReviewQuestions(
             @Parameter(description = "ID de la asignatura; si se omite, se repasan los fallos de todas")
             @RequestParam(required = false) Long subjectId,
             @Parameter(description = "Criterio de selección de las preguntas")

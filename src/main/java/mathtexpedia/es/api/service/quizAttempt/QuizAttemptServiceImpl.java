@@ -6,7 +6,6 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerResultDto;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerSubmissionDto;
 import mathtexpedia.es.api.domain.model.option.OptionDto;
-import mathtexpedia.es.api.domain.model.question.QuestionForAttemptDto;
 import mathtexpedia.es.api.domain.model.question.QuestionForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.*;
@@ -187,7 +186,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     }
 
     @Override
-    public List<QuestionForAttemptDto> getReviewQuestions(Long subjectId, ReviewMode mode, int limit, UserProfile user) throws MathtexpediaUnauthorizedException {
+    public List<ReviewQuestionDto> getReviewQuestions(Long subjectId, ReviewMode mode, int limit, UserProfile user) throws MathtexpediaUnauthorizedException {
         logger.info("Fetching review questions for userId: {}, subjectId: {}, mode: {}", user.getId(), subjectId, mode);
 
         UserAccount account = userAccountService.getOrProvision(user);
@@ -197,10 +196,10 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
             Collections.shuffle(failedIds);
 
         int size = Math.clamp(limit, 1, MAX_REVIEW_QUESTIONS);
-        List<QuestionForAttemptDto> questions = new ArrayList<>();
+        List<ReviewQuestionDto> questions = new ArrayList<>();
         for (Long questionId : failedIds.stream().limit(size).toList()) {
             questionDataService.getQuestionById(questionId).ifPresent(question ->
-                    questions.add(questionMapper.toAttemptDto(question, optionDataService.getOptionsByQuestionId(questionId))));
+                    questions.add(questionMapper.toReviewDto(question, optionDataService.getOptionsByQuestionId(questionId))));
         }
         return questions;
     }
