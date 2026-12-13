@@ -30,5 +30,8 @@ public interface QuizAttemptDataService {
     /** Borra todos los intentos de un cuestionario. Antes hay que borrar sus respuestas ({@code AttemptAnswerDataService.deleteByQuizId}). */
     void deleteByQuizId(long quizId);
 
+    /** Mejor nota del usuario en cada cuestionario indicado. Los que no ha hecho no aparecen. */
+    List<QuizBestScore> getBestScores(long userId, Collection<Long> quizIds);
+
     Page<LeaderboardRow> getLeaderboardForQuiz(long quizId, Pageable pageable);
 }

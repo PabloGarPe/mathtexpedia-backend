@@ -26,7 +26,9 @@ public class OpenApiConfig {
      * Una propiedad de este tipo que se añada a otro DTO tiene que listarse aquí.
      */
     private static final Map<String, Set<String>> NULLABLE_REFERENCES = Map.of(
-            "CommentDto", Set.of("author")
+            "CommentDto", Set.of("author"),
+            "StudyPathProgressDto", Set.of("next"),
+            "StudyPathSummaryDto", Set.of("next")
     );
 
     @Bean
