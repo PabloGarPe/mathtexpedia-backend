@@ -22,7 +22,7 @@ public class CreateAnnouncementDto {
     private String message;
 
     @Schema(description = "Ruta interna del front a la que llevará el aviso (debe empezar por '/'). Opcional",
-            example = "/dashboard", maxLength = 300, nullable = true)
+            example = "/asignaturas", maxLength = 300, nullable = true)
     @Size(max = 300)
     private String link;
 

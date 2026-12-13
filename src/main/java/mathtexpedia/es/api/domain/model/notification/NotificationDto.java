@@ -27,7 +27,7 @@ public class NotificationDto {
     private String message;
 
     @Schema(description = "Ruta interna del front a la que llevar al usuario. Solo la traen los avisos manuales; el resto se navega con resourceType y resourceId",
-            nullable = true, example = "/dashboard")
+            nullable = true, example = "/asignaturas")
     private String link;
 
     @Schema(description = "Tipo del recurso al que apunta (NONE si no apunta a ninguno)", example = "PDF")
