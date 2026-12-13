@@ -4,6 +4,7 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.model.notification.CreateAnnouncementDto;
 import mathtexpedia.es.api.domain.model.notification.MarkAllReadResultDto;
+import mathtexpedia.es.api.domain.model.notification.NotificationCategory;
 import mathtexpedia.es.api.domain.model.notification.NotificationDto;
 import mathtexpedia.es.api.domain.model.notification.UnreadCountDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
@@ -15,7 +16,8 @@ import org.springframework.data.domain.Page;
  */
 public interface NotificationService {
 
-    Page<NotificationDto> getMyNotifications(UserProfile user, boolean unreadOnly, int page, int size);
+    /** @param category si no es {@code null}, solo las de esa categoría */
+    Page<NotificationDto> getMyNotifications(UserProfile user, boolean unreadOnly, NotificationCategory category, int page, int size);
 
     UnreadCountDto getUnreadCount(UserProfile user);
 
