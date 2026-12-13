@@ -1,24 +1,31 @@
 package mathtexpedia.es.api.presentation.quiz;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import mathtexpedia.es.api.domain.model.quiz.QuizDetailDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizDto;
 import mathtexpedia.es.api.infrastructure.application.PublicEndpoint;
+import mathtexpedia.es.api.presentation.GenericController;
 import mathtexpedia.es.api.service.quiz.QuizService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 @Tag(name = "Cuestionarios públicos", description = "Consulta de cuestionarios sin necesidad de autenticación")
 @RestController
 @RequestMapping("quiz")
-public class PublicQuizController implements PublicEndpoint {
+public class PublicQuizController extends GenericController implements PublicEndpoint {
 
     private final QuizService quizService;
 
@@ -53,5 +60,22 @@ public class PublicQuizController implements PublicEndpoint {
             @Parameter(description = "Máximo de cuestionarios a devolver (por defecto 10, máximo 20)")
             @RequestParam(required = false) Integer limit) {
         return ResponseEntity.ok(quizService.getMostAttemptedQuizzes(limit, false));
+    }
+
+    @Operation(summary = "Ficha pública de un cuestionario",
+            description = "Metadatos y número de preguntas. Sin las preguntas ni las respuestas: para hacerlo se necesita cuenta",
+            security = { @SecurityRequirement})
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Ficha del cuestionario"),
+            @ApiResponse(responseCode = "404", description = "No existe ningún cuestionario con ese id o está oculto")
+    })
+    @GetMapping("{id}")
+    public ResponseEntity<QuizDetailDto> getQuiz(
+            @Parameter(description = "Id del cuestionario", required = true) @PathVariable long id) {
+        return quizService.getPublicQuiz(id)
+                .map(quiz -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                        .body(quiz))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

@@ -3,9 +3,11 @@ package mathtexpedia.es.api.persistence.userEvent;
 import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.persistence.GenericJPADao;
 import mathtexpedia.es.api.persistence.user.UserAccount;
+import org.hibernate.query.NativeQuery;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -95,6 +97,36 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 .getResultList();
 
         return ids.stream().map(Number::longValue).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Map<Long, Instant> getLastPdfViews(long userAccountId, Collection<Long> pdfIds) {
+        if (pdfIds == null || pdfIds.isEmpty())
+            return Map.of();
+
+        logger.trace("Getting last views of user {} for {} PDFs", userAccountId, pdfIds.size());
+
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT CAST(e.payload ->> 'pdfId' AS bigint) AS pdf_id, MAX(e.occurred_at) AS last_view
+                FROM user_event e
+                WHERE e.user_id = :userId
+                  AND e.event_type = 'PDF_VIEWED'
+                  AND CAST(e.payload ->> 'pdfId' AS bigint) IN (:pdfIds)
+                GROUP BY 1
+                """)
+                .unwrap(NativeQuery.class)
+                .addScalar("pdf_id", Long.class)
+                .addScalar("last_view", Instant.class)
+                .setParameter("userId", userAccountId)
+                .setParameterList("pdfIds", pdfIds)
+                .getResultList();
+
+        Map<Long, Instant> views = new HashMap<>();
+        for (Object[] row : rows)
+            views.put((Long) row[0], (Instant) row[1]);
+        return views;
     }
 
     @Override

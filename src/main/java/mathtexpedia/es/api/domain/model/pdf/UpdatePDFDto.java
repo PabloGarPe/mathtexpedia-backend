@@ -2,12 +2,17 @@ package mathtexpedia.es.api.domain.model.pdf;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import mathtexpedia.es.api.domain.model.access.AccessLevel;
 
 import java.util.List;
 
@@ -30,6 +35,19 @@ public class UpdatePDFDto {
 
     @Schema(description = "Identificador de la unidad temática a la que pertenece el PDF. En caso de que el PDF sea general para toda la asignatura, este campo puede ser nulo.", nullable = true)
     private Long subjectUnitId;
+
+    @Schema(description = "Quién puede ver el PDF completo. Si se omite, no cambia", nullable = true)
+    private AccessLevel accessLevel;
+
+    @Schema(description = "Páginas de la vista previa pública (0 = sin vista previa). Nunca se muestra el documento entero. Si se omite, no cambia",
+            nullable = true, example = "3")
+    @Min(0)
+    @Max(20)
+    private Integer previewPages;
+
+    @Schema(description = "Resumen público de 2 a 4 frases (Markdown + LaTeX). Si se omite, no cambia; vacío lo borra", nullable = true)
+    @Size(max = 2000)
+    private String summary;
 
     @Schema(description = "Emails de los usuarios autores. El primero es el autor principal (obligatorio); el resto, coautores (opcionales)",
             example = "[\"autor@mathtexpedia.es\", \"coautor@mathtexpedia.es\"]")

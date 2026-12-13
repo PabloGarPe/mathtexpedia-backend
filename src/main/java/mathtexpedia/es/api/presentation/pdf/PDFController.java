@@ -11,16 +11,11 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
-import mathtexpedia.es.api.domain.model.pdf.PDFContent;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.presentation.GenericController;
 import mathtexpedia.es.api.service.pdf.PDFService;
-import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
-@Tag(name = "PDFs", description = "Gestión de PDFs (consulta requiere estar autenticado; crear/borrar/actualizar requiere rol ADMIN)")
+@Tag(name = "PDFs", description = "Gestión de PDFs (el contenido se obtiene en GET /public/pdf/{pdfId}/content; crear/borrar/actualizar requiere rol ADMIN)")
 @RestController
 @RequestMapping("/pdf")
 public class PDFController extends GenericController {
@@ -40,31 +35,6 @@ public class PDFController extends GenericController {
     public PDFController(PDFService pdfService) {
         this.pdfService = pdfService;
     }
-
-    @Operation(summary = "Obtiene el contenido del PDF para visualizarlo",
-            description = "Devuelve el binario (application/pdf) servido desde el back, pensado para renderizarlo con pdf.js. "
-                    + "Nunca se expone la URL de S3.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Contenido del PDF"),
-            @ApiResponse(responseCode = "404", description = "No existe ningún PDF con ese id")
-    })
-    @GetMapping("/{pdfId}")
-    public ResponseEntity<InputStreamResource> getPDF(
-            @Parameter(description = "Id del PDF", required = true) @PathVariable long pdfId,
-            @AuthenticationPrincipal UserProfile user) throws MathtexpediaNotFoundException {
-        logger.debug("Called receive to get content of PDF {} by user {}", pdfId, user.getId());
-
-        PDFContent content = pdfService.getPDFContent(pdfId, user);
-
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .contentLength(content.length())
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
-                .cacheControl(CacheControl.noStore())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(new InputStreamResource(content.stream()));
-    }
-
 
     @Operation(summary = "PDFs nuevos o actualizados de las asignaturas a las que estoy suscrito",
             description = "Como GET /public/pdf/recent pero solo de las asignaturas suscritas, del más reciente al más antiguo. "

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Component
@@ -184,6 +185,32 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
         Root<PDF> root = cq.from(PDF.class);
         cq.select(root).where(cb.equal(root.get("name"), name), cb.equal(root.get("subject").get("id"), subjectId));
         return session.createQuery(cq).getResultList().stream().findFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PDF> getUnprocessed() {
+        Session session = em.unwrap(Session.class);
+        CriteriaBuilder cb = session.getCriteriaBuilder();
+        CriteriaQuery<PDF> cq = cb.createQuery(PDF.class);
+        Root<PDF> root = cq.from(PDF.class);
+        cq.select(root).where(cb.isNull(root.get("pageCount")));
+        return session.createQuery(cq).getResultList();
+    }
+
+    @Override
+    @Transactional
+    public boolean saveDerivatives(PDF processed) {
+        PDF current = em.find(PDF.class, processed.getId());
+        if (current == null
+                || !Objects.equals(current.getS3Key(), processed.getS3Key())
+                || current.getPreviewPages() != processed.getPreviewPages())
+            return false;
+
+        current.setPageCount(processed.getPageCount());
+        current.setOutline(processed.getOutline());
+        current.setPreviewS3Key(processed.getPreviewS3Key());
+        return true;
     }
 
 }
