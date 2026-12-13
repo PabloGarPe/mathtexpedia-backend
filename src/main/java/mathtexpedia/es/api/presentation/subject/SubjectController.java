@@ -2,6 +2,8 @@ package mathtexpedia.es.api.presentation.subject;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,7 +17,9 @@ import mathtexpedia.es.api.domain.model.subject.CreateSubjectDto;
 import mathtexpedia.es.api.domain.model.subject.SubjectDetailDto;
 import mathtexpedia.es.api.domain.model.subject.UpdateSubjectDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.CreateSubjectUnitDto;
-import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDto;
+import mathtexpedia.es.api.domain.model.error.FieldErrorDto;
+import mathtexpedia.es.api.domain.model.subjectUnit.SetSubjectUnitToolsDto;
+import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDetailDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.UpdateSubjectUnitDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.presentation.GenericController;
@@ -162,7 +166,7 @@ public class SubjectController extends GenericController {
             @ApiResponse(responseCode = "401", description = "El usuario autenticado no tiene rol ADMIN")
     })
     @PostMapping("/{subjectId}/unit/create")
-    public ResponseEntity<SubjectUnitDto> createSubjectUnit(
+    public ResponseEntity<SubjectUnitDetailDto> createSubjectUnit(
             @Parameter(description = "ID de la asignatura a la que pertenece el tema", required = true)
             @PathVariable long subjectId,
             @Parameter(description = "Datos del tema a crear", required = true)
@@ -173,7 +177,7 @@ public class SubjectController extends GenericController {
 
         checkIfAdmin(user);
 
-        SubjectUnitDto createdSubjectUnit = subjectUnitService.create(dto, subjectId);
+        SubjectUnitDetailDto createdSubjectUnit = subjectUnitService.create(dto, subjectId);
         return ResponseEntity.status(HttpStatus.CREATED).body(createdSubjectUnit);
     }
 
@@ -206,7 +210,7 @@ public class SubjectController extends GenericController {
             @ApiResponse(responseCode = "409", description = "Ya existe un tema con ese nombre para la asignatura")
     })
     @PutMapping("/unit/update/{id}")
-    public ResponseEntity<SubjectUnitDto> updateSubjectUnit(
+    public ResponseEntity<SubjectUnitDetailDto> updateSubjectUnit(
             @Parameter(description = "ID del tema a actualizar", required = true)
             @PathVariable long id,
             @Parameter(description = "Datos para actualizar el tema", required = true)
@@ -218,7 +222,33 @@ public class SubjectController extends GenericController {
 
         checkIfAdmin(user);
 
-        SubjectUnitDto updatedSubjectUnit = subjectUnitService.update(id, dto);
+        SubjectUnitDetailDto updatedSubjectUnit = subjectUnitService.update(id, dto);
         return ResponseEntity.ok(updatedSubjectUnit);
+    }
+
+    @Operation(summary = "Vincula herramientas del frontend a un tema",
+            description = "Requiere rol ADMIN. Reemplaza la lista de herramientas del tema (como placements en la asignatura): una lista vacía quita todas y el orden del array es el orden de las herramientas. " +
+                    "El backend no conoce las herramientas, solo guarda sus slugs: no se validan contra ninguna lista, el frontend descarta los que no conozca. " +
+                    "El 400 lleva un cuerpo { field, message } que dice qué campo falla")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Herramientas del tema actualizadas"),
+            @ApiResponse(responseCode = "400", description = "Slug no válido (1 a 80 caracteres: minúsculas, dígitos y guiones, sin repetidos) o más de 30 herramientas",
+                    content = @Content(schema = @Schema(implementation = FieldErrorDto.class))),
+            @ApiResponse(responseCode = "401", description = "El usuario autenticado no tiene rol ADMIN"),
+            @ApiResponse(responseCode = "404", description = "No existe ningún tema con ese ID")
+    })
+    @PutMapping("/unit/{id}/tools")
+    public ResponseEntity<SubjectUnitDetailDto> setSubjectUnitTools(
+            @Parameter(description = "ID del tema", required = true)
+            @PathVariable long id,
+            @Parameter(description = "Slugs de las herramientas del tema, en su orden", required = true)
+            @RequestBody SetSubjectUnitToolsDto dto,
+            @AuthenticationPrincipal UserProfile user
+    ) throws MathtexpediaUnauthorizedException, MathtexpediaNotFoundException, MathtexpediaInvalidException {
+        logger.debug("Called setSubjectUnitTools with id {} and dto {}", id, dto);
+
+        checkIfAdmin(user);
+
+        return ResponseEntity.ok(subjectUnitService.setTools(id, dto));
     }
 }
