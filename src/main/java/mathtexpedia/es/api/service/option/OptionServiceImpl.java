@@ -10,11 +10,13 @@ import mathtexpedia.es.api.persistence.option.Option;
 import mathtexpedia.es.api.persistence.option.OptionDataService;
 import mathtexpedia.es.api.persistence.question.Question;
 import mathtexpedia.es.api.persistence.question.QuestionDataService;
+import mathtexpedia.es.api.persistence.questionStats.QuestionStatsDataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -25,15 +27,18 @@ public class OptionServiceImpl implements OptionService {
     private final OptionDataService optionDataService;
     private final QuestionDataService questionDataService;
     private final OptionMapper optionMapper;
+    private final QuestionStatsDataService questionStatsDataService;
 
     public OptionServiceImpl(
             OptionDataService optionDataService,
             QuestionDataService questionDataService,
-            OptionMapper optionMapper
+            OptionMapper optionMapper,
+            QuestionStatsDataService questionStatsDataService
     ) {
         this.optionDataService = optionDataService;
         this.questionDataService = questionDataService;
         this.optionMapper = optionMapper;
+        this.questionStatsDataService = questionStatsDataService;
     }
 
 
@@ -81,9 +86,15 @@ public class OptionServiceImpl implements OptionService {
         Option toUpdate = optionDataService.getOptionById(optionId)
                 .orElseThrow(() -> new MathtexpediaNotFoundException("Option not found with id: " + optionId));
 
+        Long previousQuestionId = toUpdate.getQuestion().getId();
+
         optionMapper.updateEntity(toUpdate, dto);
 
         resolveQuestion(toUpdate, dto.getQuestionId());
+
+        // Si la opción cambia de pregunta, sus elecciones ya no pertenecen a la nueva
+        if (!Objects.equals(previousQuestionId, toUpdate.getQuestion().getId()))
+            questionStatsDataService.deleteByOptionId(optionId);
 
         try {
             Option updated = optionDataService.update(toUpdate);
@@ -100,6 +111,7 @@ public class OptionServiceImpl implements OptionService {
         Option toDelete = optionDataService.getOptionById(id)
                 .orElseThrow(() -> new MathtexpediaNotFoundException("Option not found with id: " + id));
 
+        questionStatsDataService.deleteByOptionId(id);
         optionDataService.delete(toDelete);
     }
 
