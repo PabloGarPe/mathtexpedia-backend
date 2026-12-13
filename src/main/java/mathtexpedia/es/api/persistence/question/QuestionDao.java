@@ -47,6 +47,22 @@ public class QuestionDao extends GenericJPADao implements QuestionDataService{
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public long countByQuizId(Long quizId) {
+        logger.trace("Counting questions for quiz with id {}", quizId);
+
+        Session session = em.unwrap(Session.class);
+        CriteriaBuilder cb = session.getCriteriaBuilder();
+
+        CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+        Root<Question> root = cq.from(Question.class);
+
+        cq.select(cb.count(root)).where(cb.equal(root.get("quiz").get("id"), quizId));
+
+        return session.createQuery(cq).getSingleResult();
+    }
+
+    @Override
     @Transactional
     public Question create(Question question) {
         logger.trace("Creating new question {}", question);
