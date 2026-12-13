@@ -47,7 +47,8 @@ public class QuizMapper {
                 quiz.getSubjectUnit() != null ? subjectUnitMapper.toDto(quiz.getSubjectUnit()) : null,
                 quiz.isVisible(),
                 quiz.getPublishedAt(),
-                attemptCount
+                attemptCount,
+                List.copyOf(quiz.getKeywords())
         );
     }
 

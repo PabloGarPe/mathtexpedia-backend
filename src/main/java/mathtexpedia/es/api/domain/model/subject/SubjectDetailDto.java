@@ -22,4 +22,8 @@ public class SubjectDetailDto {
 
     @Schema(description = "Grados en los que está colocada la asignatura. Lista vacía si no está en ninguno")
     private List<SubjectPlacementInfoDto> placements;
+
+    @Schema(description = "Palabras clave de la asignatura para el buscador (abreviaturas, variantes, profesores…). La web no las muestra, "
+            + "pero van en la respuesta de la API y las puede ver cualquiera. Lista vacía si no tiene")
+    private List<String> keywords;
 }

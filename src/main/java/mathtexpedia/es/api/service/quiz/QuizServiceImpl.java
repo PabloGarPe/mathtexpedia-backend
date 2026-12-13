@@ -20,6 +20,7 @@ import mathtexpedia.es.api.persistence.option.OptionDataService;
 import mathtexpedia.es.api.persistence.question.Question;
 import mathtexpedia.es.api.persistence.question.QuestionDataService;
 import mathtexpedia.es.api.persistence.quiz.Quiz;
+import mathtexpedia.es.api.service.keyword.Keywords;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
@@ -183,7 +184,11 @@ public class QuizServiceImpl implements QuizService {
     public QuizDto create(CreateQuizDto dto) throws MathtexpediaInvalidException, MathtexpediaNotFoundException, MathtexpediaConflictException {
         logger.info("Creating new quiz with name: {}", dto.getName());
 
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
+
         Quiz quiz = quizMapper.toEntity(dto);
+        if (keywords != null)
+            quiz.setKeywords(keywords);
         quiz.setLastTimeEdited(Instant.now());
         // Los cuestionarios se crean vacíos y se rellenan pregunta a pregunta: nacen ocultos hasta que se publican
         quiz.setVisible(false);
@@ -242,7 +247,12 @@ public class QuizServiceImpl implements QuizService {
         Quiz toUpdate = quizDataService.getById(quizId)
                 .orElseThrow(() -> new MathtexpediaNotFoundException(QUIZ_NOT_FOUND_MESSAGE + quizId));
 
+        // Nulo conserva las palabras clave actuales; una lista (también vacía) las reemplaza todas
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
+
         quizMapper.updateEntity(toUpdate, dto);
+        if (keywords != null)
+            toUpdate.setKeywords(keywords);
         toUpdate.setLastTimeEdited(Instant.now());
 
         resolveSubjectAndUnit(toUpdate, dto.getSubjectId(), dto.getSubjectUnitId());
