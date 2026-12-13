@@ -15,6 +15,7 @@ import mathtexpedia.es.api.domain.model.quiz.*;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.infrastructure.security.CurrentUser;
 import mathtexpedia.es.api.persistence.attemptAnswer.AttemptAnswerDataService;
+import mathtexpedia.es.api.persistence.questionStats.QuestionStatsDataService;
 import mathtexpedia.es.api.persistence.option.Option;
 import mathtexpedia.es.api.persistence.option.OptionDataService;
 import mathtexpedia.es.api.persistence.question.Question;
@@ -60,6 +61,7 @@ public class QuizServiceImpl implements QuizService {
     private final QuizDataService quizDataService;
     private final QuizAttemptDataService quizAttemptDataService;
     private final AttemptAnswerDataService attemptAnswerDataService;
+    private final QuestionStatsDataService questionStatsDataService;
     private final SubjectDataService subjectDataService;
     private final SubjectUnitDataService subjectUnitDataService;
     private final QuestionService questionService;
@@ -78,6 +80,7 @@ public class QuizServiceImpl implements QuizService {
             QuizDataService quizDataService,
             QuizAttemptDataService quizAttemptDataService,
             AttemptAnswerDataService attemptAnswerDataService,
+            QuestionStatsDataService questionStatsDataService,
             SubjectDataService subjectDataService,
             SubjectUnitDataService subjectUnitDataService,
             QuestionService questionService,
@@ -94,6 +97,7 @@ public class QuizServiceImpl implements QuizService {
         this.quizDataService = quizDataService;
         this.quizAttemptDataService = quizAttemptDataService;
         this.attemptAnswerDataService = attemptAnswerDataService;
+        this.questionStatsDataService = questionStatsDataService;
         this.subjectDataService = subjectDataService;
         this.subjectUnitDataService = subjectUnitDataService;
         this.questionService = questionService;
@@ -296,6 +300,7 @@ public class QuizServiceImpl implements QuizService {
                 .orElseThrow(() -> new MathtexpediaNotFoundException(QUIZ_NOT_FOUND_MESSAGE + id));
 
         // Los intentos referencian al cuestionario y sus respuestas a preguntas y opciones: van primero
+        questionStatsDataService.deleteByQuizId(id);
         attemptAnswerDataService.deleteByQuizId(id);
         quizAttemptDataService.deleteByQuizId(id);
 

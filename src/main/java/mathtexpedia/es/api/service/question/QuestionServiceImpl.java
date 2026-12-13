@@ -10,6 +10,7 @@ import mathtexpedia.es.api.persistence.option.OptionDataService;
 import mathtexpedia.es.api.persistence.question.Question;
 import mathtexpedia.es.api.persistence.question.QuestionDataService;
 import mathtexpedia.es.api.persistence.quiz.Quiz;
+import mathtexpedia.es.api.persistence.questionStats.QuestionStatsDataService;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,17 +29,20 @@ public class QuestionServiceImpl implements QuestionService {
     private final QuizDataService quizDataService;
     private final OptionDataService optionDataService;
     private final QuestionMapper questionMapper;
+    private final QuestionStatsDataService questionStatsDataService;
 
     public QuestionServiceImpl(
             QuestionDataService questionDataService,
             QuizDataService quizDataService,
             OptionDataService optionDataService,
-            QuestionMapper questionMapper
+            QuestionMapper questionMapper,
+            QuestionStatsDataService questionStatsDataService
     ) {
         this.questionDataService = questionDataService;
         this.quizDataService = quizDataService;
         this.optionDataService = optionDataService;
         this.questionMapper = questionMapper;
+        this.questionStatsDataService = questionStatsDataService;
     }
 
     @Override
@@ -103,6 +107,7 @@ public class QuestionServiceImpl implements QuestionService {
     public void delete(long id) throws MathtexpediaNotFoundException {
         logger.info("Deleting question  with id: {}", id);
 
+        questionStatsDataService.deleteByQuestionId(id);
         optionDataService.getOptionsByQuestionId(id).forEach(optionDataService::delete);
 
         Question toDelete = questionDataService.getQuestionById(id)
