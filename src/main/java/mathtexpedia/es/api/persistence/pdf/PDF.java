@@ -7,12 +7,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import mathtexpedia.es.api.domain.model.pdf.OutlineEntry;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.user.UserAccount;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -46,6 +53,41 @@ public class PDF {
 
     @JsonProperty("pdf_description")
     private String description;
+
+    /** Texto y no enum para que Hibernate no genere un CHECK que {@code ddl-auto=update} no regenera. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @Column(name = "access_level", nullable = false, length = 20)
+    @ColumnDefault("'REGISTERED'")
+    private String accessLevelName = mathtexpedia.es.api.domain.model.access.AccessLevel.REGISTERED.name();
+
+    /** Páginas que se piden para la vista previa; 0 = sin vista previa. */
+    @Column(name = "preview_pages", nullable = false)
+    @ColumnDefault("3")
+    private int previewPages = 3;
+
+    @Column(length = 2000)
+    private String summary;
+
+    /** Nulo mientras no se haya podido procesar el fichero. */
+    @Column(name = "page_count")
+    private Integer pageCount;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private List<OutlineEntry> outline;
+
+    @JsonIgnore
+    @Column(name = "preview_s3_key")
+    private String previewS3Key;
+
+    public mathtexpedia.es.api.domain.model.access.AccessLevel getAccessLevel() {
+        return mathtexpedia.es.api.domain.model.access.AccessLevel.valueOf(accessLevelName);
+    }
+
+    public void setAccessLevel(mathtexpedia.es.api.domain.model.access.AccessLevel accessLevel) {
+        this.accessLevelName = accessLevel.name();
+    }
 
     @ManyToOne
     @JoinColumn(name ="subject_id", nullable = false)

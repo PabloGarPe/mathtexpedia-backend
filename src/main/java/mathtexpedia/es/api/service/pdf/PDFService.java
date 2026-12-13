@@ -3,10 +3,12 @@ package mathtexpedia.es.api.service.pdf;
 import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
+import mathtexpedia.es.api.domain.exception.MathtexpediaPlanRequiredException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFContent;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
+import mathtexpedia.es.api.domain.model.pdf.PDFPreview;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
@@ -20,7 +22,18 @@ public interface PDFService {
     /** Todo el catálogo. Con {@code sort} nulo, en el orden por defecto. */
     List<PDFDto> getPDFs(PdfSort sort);
 
-    PDFContent getPDFContent(long pdfId, UserProfile user) throws MathtexpediaNotFoundException;
+    /**
+     * Contenido completo, si el nivel de acceso del PDF lo permite.
+     *
+     * @param user usuario autenticado o {@code null} si la petición es anónima
+     */
+    PDFContent getPDFContent(long pdfId, UserProfile user) throws MathtexpediaNotFoundException,
+            MathtexpediaUnauthorizedException, MathtexpediaPlanRequiredException;
+
+    PDFDto getPDF(long pdfId) throws MathtexpediaNotFoundException;
+
+    /** Lanza {@link MathtexpediaNotFoundException} si el PDF no existe o no tiene vista previa. */
+    PDFPreview getPreview(long pdfId) throws MathtexpediaNotFoundException;
 
     List<PDFDto> getRecentPDFs(Integer limit);
 
