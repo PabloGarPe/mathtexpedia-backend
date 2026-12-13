@@ -10,7 +10,7 @@ import java.util.Set;
 public class SystemNotificationRenderer implements NotificationRenderer {
 
     /** Ruta del front donde se completa el perfil. */
-    private static final String PROFILE_LINK = "/dashboard/profile";
+    private static final String PROFILE_LINK = "/perfil";
 
     @Override
     public Set<NotificationType> supportedTypes() {
