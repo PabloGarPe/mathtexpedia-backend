@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class CreateQuizDto {
 
@@ -32,4 +34,9 @@ public class CreateQuizDto {
             example = "1",
             nullable = true)
     private Long subjectUnitId;
+
+    @Schema(description = "Palabras clave de la cuestionario para el buscador (opcional, solo admin). Se recortan, se descartan las vacías y se quitan los duplicados "
+            + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En el alta, nulo o vacío la deja sin palabras clave.", nullable = true,
+            example = "[\"PyE\", \"Estadística\"]")
+    private List<String> keywords;
 }

@@ -20,6 +20,7 @@ import mathtexpedia.es.api.persistence.degreeSubject.DegreeSubjectDataService;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
+import mathtexpedia.es.api.service.keyword.Keywords;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
 import mathtexpedia.es.api.persistence.subjectSubscription.SubjectSubscriptionDataService;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
@@ -113,9 +114,12 @@ public class SubjectServiceImpl implements SubjectService{
             throws MathtexpediaConflictException, MathtexpediaNotFoundException, MathtexpediaInvalidException {
         logger.info("Creating new subject with name: {}", dto.getName());
 
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
         List<DegreeSubject> placements = buildPlacements(dto.getPlacements());
 
         Subject subject = subjectMapper.toEntity(dto);
+        if (keywords != null)
+            subject.setKeywords(keywords);
         try {
             Subject created = subjectDataService.create(subject);
             if (!placements.isEmpty()) {
@@ -162,7 +166,12 @@ public class SubjectServiceImpl implements SubjectService{
         // Nulo conserva las colocaciones actuales; una lista (también vacía) las reemplaza todas
         List<DegreeSubject> newPlacements = dto.getPlacements() == null ? null : buildPlacements(dto.getPlacements());
 
+        // Nulo conserva las palabras clave actuales; una lista (también vacía) las reemplaza todas
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
+
         subjectMapper.updateEntity(toUpdate, dto);
+        if (keywords != null)
+            toUpdate.setKeywords(keywords);
         try {
             Subject updated = subjectDataService.update(toUpdate);
             if (newPlacements != null) {

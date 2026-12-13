@@ -29,7 +29,7 @@ public class SubjectMapper {
     }
 
     public SubjectDto toDto(Subject subject) {
-        return new SubjectDto(subject.getId(), subject.getName(), subject.getDescription());
+        return new SubjectDto(subject.getId(), subject.getName(), subject.getDescription(), List.copyOf(subject.getKeywords()));
     }
 
     public SubjectDetailDto toDetailDto(Subject subject, List<DegreeSubject> placements) {
@@ -41,7 +41,8 @@ public class SubjectMapper {
                         placement.getYear(),
                         placement.getSemester()))
                 .toList();
-        return new SubjectDetailDto(subject.getId(), subject.getName(), subject.getDescription(), placementDtos);
+        return new SubjectDetailDto(subject.getId(), subject.getName(), subject.getDescription(), placementDtos,
+                List.copyOf(subject.getKeywords()));
     }
 
     /** Colocación sin asignatura todavía: {@code DegreeSubjectDataService.replaceForSubject} se la asigna al guardarla. */

@@ -23,6 +23,7 @@ import mathtexpedia.es.api.domain.port.pdf.PDFStoragePort;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.infrastructure.security.CurrentUser;
 import mathtexpedia.es.api.persistence.pdf.PDF;
+import mathtexpedia.es.api.service.keyword.Keywords;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
 import mathtexpedia.es.api.persistence.pdfRating.PdfRatingDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
@@ -232,12 +233,15 @@ public class PDFServiceImpl implements PDFService {
         logger.info("Creating new PDF with name: {}", dto.getName());
 
         validateFile(file);
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
 
         if (pdfDataService.findByNameAndSubjectId(dto.getName(), dto.getSubjectId()).isPresent())
             throw new MathtexpediaConflictException(
                     "PDF already exists with name: " + dto.getName() + " in subject with id: " + dto.getSubjectId());
 
         PDF pdf = pdfMapper.toEntity(dto);
+        if (keywords != null)
+            pdf.setKeywords(keywords);
         pdf.setLastTimeEdited(new Date());
         resolveSubjectAndUnit(pdf, dto.getSubjectId(), dto.getSubjectUnitId());
         resolveAuthors(pdf, dto.getAuthorEmails());
@@ -278,6 +282,7 @@ public class PDFServiceImpl implements PDFService {
         boolean replaceFile = file != null && !file.isEmpty();
         if (replaceFile)
             validateFile(file);
+        List<String> keywords = Keywords.normalize(dto.getKeywords());
 
         Set<Long> previousAuthorIds = new HashSet<>(authorIds(toUpdate));
 
@@ -285,6 +290,9 @@ public class PDFServiceImpl implements PDFService {
         String oldPreviewKey = toUpdate.getPreviewS3Key();
 
         pdfMapper.updateEntity(toUpdate, dto);
+        // Nulo conserva las palabras clave actuales; una lista (también vacía) las reemplaza todas
+        if (keywords != null)
+            toUpdate.setKeywords(keywords);
         toUpdate.setLastTimeEdited(new Date());
         resolveSubjectAndUnit(toUpdate, dto.getSubjectId(), dto.getSubjectUnitId());
         resolveAuthors(toUpdate, dto.getAuthorEmails());
