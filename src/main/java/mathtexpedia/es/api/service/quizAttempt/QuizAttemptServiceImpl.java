@@ -5,7 +5,6 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerResultDto;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerSubmissionDto;
-import mathtexpedia.es.api.domain.model.option.OptionDto;
 import mathtexpedia.es.api.domain.model.question.QuestionForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.*;
@@ -271,55 +270,6 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     }
 
     private QuizAttemptResultDto correctAnswers(List<QuestionForCorrectionDto> questions, SubmitQuizAttemptDto dto) {
-        QuizAttemptResultDto result = new QuizAttemptResultDto();
-        result.setTotalQuestions(questions.size());
-
-        double rawScore = 0;
-        List<AttemptAnswerResultDto> answers = new ArrayList<>();
-
-        for (QuestionForCorrectionDto question : questions) {
-            Long correctOptionId = question.getOptions().stream()
-                    .filter(OptionDto::isCorrect)
-                    .findFirst()
-                    .map(OptionDto::getId)
-                    .orElse(null);
-
-            Long selectedOptionId = dto.getAnswers().stream()
-                    .filter(a -> Objects.equals(a.getQuestionId(), question.getId()))
-                    .findFirst()
-                    .map(AttemptAnswerSubmissionDto::getSelectedOptionId)
-                    .orElse(null);
-
-            boolean answered = selectedOptionId != null;
-            boolean isCorrect = answered && Objects.equals(selectedOptionId, correctOptionId);
-
-            if (!answered) {
-                result.setUnansweredQuestions(result.getUnansweredQuestions() + 1);
-            } else if (isCorrect) {
-                result.setCorrectAnswers(result.getCorrectAnswers() + 1);
-                rawScore += 1;
-            } else {
-                result.setIncorrectAnswers(result.getIncorrectAnswers() + 1);
-                int optionCount = question.getOptions().size();
-                if (optionCount > 1) {
-                    rawScore -= 1.0 / (optionCount - 1);
-                }
-            }
-
-            answers.add(new AttemptAnswerResultDto(
-                    question.getId(),
-                    selectedOptionId,
-                    correctOptionId,
-                    isCorrect,
-                    question.getExplanation(),
-                    null
-            ));
-        }
-
-        result.setScore(Math.max(0, (rawScore / result.getTotalQuestions()) * 10));
-        result.setPercentage((result.getCorrectAnswers() * 100.0) / result.getTotalQuestions());
-        result.setAnswers(answers);
-
-        return result;
+        return AttemptCorrector.correct(questions, dto);
     }
 }
