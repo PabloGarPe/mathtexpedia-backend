@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.domain.model.pdf;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -10,6 +11,7 @@ import mathtexpedia.es.api.domain.model.subject.SubjectDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.SubjectUnitDto;
 import mathtexpedia.es.api.domain.model.userAccount.AuthorDto;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 
@@ -67,4 +69,9 @@ public class PDFDto {
     @Schema(description = "Palabras clave de la apunte para el buscador (abreviaturas, variantes, profesores…). La web no las muestra, "
             + "pero van en la respuesta de la API y las puede ver cualquiera. Lista vacía si no tiene")
     private List<String> keywords;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Última vez que el usuario autenticado abrió el PDF (ISO-8601, UTC). Solo viene en GET /pdf/recent/me; "
+            + "en el resto de endpoints no aparece", nullable = true, example = "2026-12-12T16:33:15Z")
+    private Instant lastViewedAt;
 }

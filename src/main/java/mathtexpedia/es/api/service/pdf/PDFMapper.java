@@ -75,7 +75,8 @@ public class PDFMapper {
                 pdf.getSummary(),
                 pdf.getOutline() != null ? pdf.getOutline() : List.of(),
                 pdf.getPageCount(),
-                List.copyOf(pdf.getKeywords())
+                List.copyOf(pdf.getKeywords()),
+                null
         );
     }
 }

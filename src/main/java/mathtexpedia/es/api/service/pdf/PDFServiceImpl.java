@@ -51,6 +51,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Collator;
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -157,6 +158,18 @@ public class PDFServiceImpl implements PDFService {
 
         UserAccount account = userAccountService.getOrProvision(user);
         return toDtosInOrder(userEventDataService.getTopViewedPdfIdsByUser(account.getId(), normalizeLimit(limit)));
+    }
+
+    @Override
+    public List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException {
+        logger.info("Fetching recently viewed PDFs for user: {} (limit: {})", user.getId(), limit);
+
+        UserAccount account = userAccountService.getOrProvision(user);
+        Map<Long, Instant> lastViews = userEventDataService.getRecentPdfViewsByUser(account.getId(), normalizeLimit(limit));
+
+        List<PDFDto> dtos = toDtosInOrder(List.copyOf(lastViews.keySet()));
+        dtos.forEach(dto -> dto.setLastViewedAt(lastViews.get(dto.getId())));
+        return dtos;
     }
 
     @Override

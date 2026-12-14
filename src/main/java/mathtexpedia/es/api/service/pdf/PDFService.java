@@ -44,6 +44,8 @@ public interface PDFService {
 
     List<PDFDto> getTopViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException;
 
+    List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException;
+
     /** Los mejor valorados: al menos 3 votos y más 👍 que 👎, por puntuación de mayor a menor. Vacío si ninguno cumple. */
     List<PDFDto> getTopRatedPDFs(Integer limit);
 

@@ -70,6 +70,24 @@ public class PDFController extends GenericController {
         return ResponseEntity.ok(pdfService.getTopViewedPDFsForUser(user, limit));
     }
 
+    @Operation(summary = "PDFs abiertos más recientemente por el usuario autenticado",
+            description = "Ordenados por la última apertura del usuario del token, del más reciente al más antiguo, sin repetir PDFs. "
+                    + "Cada PDF lleva 'lastViewedAt' (ISO-8601, UTC) con esa fecha. Si aún no ha abierto ningún PDF devuelve una lista "
+                    + "vacía (el front puede ocultar la sección). Los PDFs borrados no aparecen")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de PDFs (puede estar vacía)"),
+            @ApiResponse(responseCode = "401", description = "Sin token válido o cuenta de usuario inactiva")
+    })
+    @GetMapping("/recent/me")
+    public ResponseEntity<List<PDFDto>> getMyRecentlyViewedPDFs(
+            @Parameter(description = "Máximo de PDFs a devolver (por defecto 10, máximo 20)")
+            @RequestParam(required = false) Integer limit,
+            @AuthenticationPrincipal UserProfile user) throws MathtexpediaUnauthorizedException {
+        logger.debug("Called receive to get recently viewed PDFs of user {}", user.getId());
+
+        return ResponseEntity.ok(pdfService.getRecentlyViewedPDFsForUser(user, limit));
+    }
+
     @Operation(summary = "Crea un nuevo PDF en el catálogo",
             description = "multipart/form-data con la parte 'data' (JSON) y la parte 'file' (PDF). "
                     + "En 'data.authorEmails' se indican los emails de los autores: el primero es el autor principal "

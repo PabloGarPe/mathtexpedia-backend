@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -97,6 +98,35 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 .getResultList();
 
         return ids.stream().map(Number::longValue).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit) {
+        logger.trace("Getting {} most recently viewed PDFs for user {}", limit, userAccountId);
+
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT p.id AS pdf_id, MAX(e.occurred_at) AS last_view
+                FROM user_event e
+                JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
+                WHERE e.user_id = :userId
+                  AND e.event_type = 'PDF_VIEWED'
+                GROUP BY p.id
+                ORDER BY last_view DESC, p.id DESC
+                LIMIT :limit
+                """)
+                .unwrap(NativeQuery.class)
+                .addScalar("pdf_id", Long.class)
+                .addScalar("last_view", Instant.class)
+                .setParameter("userId", userAccountId)
+                .setParameter("limit", limit)
+                .getResultList();
+
+        Map<Long, Instant> views = new LinkedHashMap<>();
+        for (Object[] row : rows)
+            views.put((Long) row[0], (Instant) row[1]);
+        return views;
     }
 
     @Override

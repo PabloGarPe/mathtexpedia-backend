@@ -18,6 +18,12 @@ public interface UserEventDataService {
 
     List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit);
 
+    /**
+     * PDFs que el usuario ha abierto, del abierto más recientemente al más antiguo, sin repetir, con la fecha de su
+     * última apertura. Solo cuenta PDFs que siguen existiendo. El mapa conserva ese orden.
+     */
+    Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit);
+
     /** Última vez que el usuario abrió cada PDF indicado. Los que no ha abierto no aparecen en el mapa. */
     Map<Long, Instant> getLastPdfViews(long userAccountId, Collection<Long> pdfIds);
 
