@@ -2,8 +2,10 @@ package mathtexpedia.es.api.service.quizAttempt;
 
 import mathtexpedia.es.api.domain.model.quizAttempt.QuizAttemptDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.QuizAttemptStatsDto;
+import mathtexpedia.es.api.domain.model.quizAttempt.QuizUserStatsDto;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttempt;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptStats;
+import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptStatsRow;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,6 +21,21 @@ public class QuizAttemptMapper {
         dto.setTotalQuestions(attempt.getTotalQuestions());
         if (attempt.getQuiz() != null) dto.setQuizId(attempt.getQuiz().getId());
         if (attempt.getUser() != null) dto.setUserId(attempt.getUser().getId());
+        return dto;
+    }
+
+    public QuizUserStatsDto toDto(QuizAttemptStatsRow row) {
+        QuizAttemptStatsDto stats = toDto(new QuizAttemptStats(row.totalAttempts(), row.completedAttempts(),
+                row.totalCorrectAnswers(), row.totalQuestionsAnswered(), row.averageScore(), row.bestScore()));
+
+        QuizUserStatsDto dto = new QuizUserStatsDto();
+        dto.setQuizId(row.quizId());
+        dto.setLastAttemptAt(row.lastAttemptAt());
+        dto.setTotalAttempts(stats.getTotalAttempts());
+        dto.setCompletionRate(stats.getCompletionRate());
+        dto.setAccuracyPercentage(stats.getAccuracyPercentage());
+        dto.setAverageScore(stats.getAverageScore());
+        dto.setBestScore(stats.getBestScore());
         return dto;
     }
 

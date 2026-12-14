@@ -33,5 +33,14 @@ public interface QuizAttemptDataService {
     /** Mejor nota del usuario en cada cuestionario indicado. Los que no ha hecho no aparecen. */
     List<QuizBestScore> getBestScores(long userId, Collection<Long> quizIds);
 
+    /**
+     * Estadísticas del usuario por cuestionario, del último intento al más antiguo. Solo salen los cuestionarios con algún intento.
+     *
+     * @param quizIds       si no es nulo, solo esos cuestionarios
+     * @param subjectId     si no es nulo, solo los de esa asignatura
+     * @param includeHidden si es false, se omiten los cuestionarios ocultos
+     */
+    List<QuizAttemptStatsRow> getStatsByQuiz(long userId, Collection<Long> quizIds, Long subjectId, boolean includeHidden);
+
     Page<LeaderboardRow> getLeaderboardForQuiz(long quizId, Pageable pageable);
 }
