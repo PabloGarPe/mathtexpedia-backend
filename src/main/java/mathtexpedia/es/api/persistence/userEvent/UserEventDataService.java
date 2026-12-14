@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.userEvent;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 
@@ -14,15 +15,16 @@ public interface UserEventDataService {
 
     Map<Long, Long> countPdfViews(Collection<Long> pdfIds);
 
-    List<Long> getTopViewedPdfIds(int limit);
+    /** Los PDFs más vistos del tipo indicado. */
+    List<Long> getTopViewedPdfIds(int limit, PdfKind kind);
 
-    List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit);
+    List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit, PdfKind kind);
 
     /**
      * PDFs que el usuario ha abierto, del abierto más recientemente al más antiguo, sin repetir, con la fecha de su
-     * última apertura. Solo cuenta PDFs que siguen existiendo. El mapa conserva ese orden.
+     * última apertura. Solo cuenta PDFs del tipo indicado que siguen existiendo. El mapa conserva ese orden.
      */
-    Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit);
+    Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit, PdfKind kind);
 
     /** Última vez que el usuario abrió cada PDF indicado. Los que no ha abierto no aparecen en el mapa. */
     Map<Long, Instant> getLastPdfViews(long userAccountId, Collection<Long> pdfIds);

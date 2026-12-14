@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.pdfRating;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfVote;
 
 import java.util.Collection;
@@ -30,5 +31,5 @@ public interface PdfRatingDataService {
      * Ids de los PDFs mejor valorados: con al menos {@code minVotes} votos y más 👍 que 👎, ordenados por el límite inferior
      * de Wilson de la proporción de 👍 (de mayor a menor), luego por número de 👍 y por id.
      */
-    List<Long> getTopRatedPdfIds(int minVotes, int limit);
+    List<Long> getTopRatedPdfIds(int minVotes, int limit, PdfKind kind);
 }

@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import mathtexpedia.es.api.domain.model.access.AccessLevel;
@@ -55,6 +56,23 @@ public class CreatePDFDto {
             + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En el alta, nulo o vacío la deja sin palabras clave.", nullable = true,
             example = "[\"PyE\", \"Estadística\"]")
     private List<String> keywords;
+
+    @Schema(description = "Tipo de documento: NOTES (apuntes), EXERCISES (ejercicios resueltos) o EXAM (examen). Por defecto NOTES", nullable = true)
+    private PdfKind kind;
+
+    @Schema(description = "Curso del examen en formato AAAA-AAAA con años consecutivos. Solo con kind = EXAM (si no, 400). Opcional",
+            nullable = true, example = "2024-2025")
+    @Pattern(regexp = "\\d{4}-\\d{4}", message = "Debe tener el formato AAAA-AAAA, p. ej. 2024-2025")
+    private String academicYear;
+
+    @Schema(description = "Convocatoria del examen en texto corto. Solo con kind = EXAM (si no, 400). Opcional",
+            nullable = true, example = "Ordinaria de enero")
+    @Size(max = 60)
+    private String examSession;
+
+    @Schema(description = "Si el examen incluye su resolución. Solo con kind = EXAM (true con otro tipo da 400). Por defecto false",
+            nullable = true)
+    private Boolean hasSolutions;
 
     @Override
     public String toString() {

@@ -1,16 +1,20 @@
 package mathtexpedia.es.api.persistence.pdf;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface PDFDataService {
 
-    List<PDF> getAll();
+    /** Todo el catálogo del tipo indicado. */
+    List<PDF> getAll(PdfKind kind);
 
     Optional<PDF> getPDF(String pdfName);
 
-    List<PDF> getAllForSubject(long subjectId);
+    /** PDFs de la asignatura del tipo indicado. */
+    List<PDF> getAllForSubject(long subjectId, PdfKind kind);
 
     List<PDF> getGeneralPDFsForSubject(long subjectId);
 
@@ -24,10 +28,10 @@ public interface PDFDataService {
 
     Optional<PDF> getPDFById(long pdfId);
 
-    List<PDF> getRecent(int limit);
+    List<PDF> getRecent(int limit, PdfKind kind);
 
-    /** Como {@link #getRecent(int)} pero solo de las asignaturas indicadas. */
-    List<PDF> getRecentBySubjects(Collection<Long> subjectIds, int limit);
+    /** Como {@link #getRecent(int, PdfKind)} pero solo de las asignaturas indicadas. */
+    List<PDF> getRecentBySubjects(Collection<Long> subjectIds, int limit, PdfKind kind);
 
     List<PDF> getByIds(Collection<Long> pdfIds);
 
