@@ -193,6 +193,39 @@ public class QuizAttemptDao extends GenericJPADao implements QuizAttemptDataServ
 
     @Override
     @Transactional(readOnly = true)
+    public List<QuizAttemptStatsRow> getStatsByQuiz(long userId, Collection<Long> quizIds, Long subjectId, boolean includeHidden) {
+        if (quizIds != null && quizIds.isEmpty())
+            return List.of();
+
+        logger.trace("Getting quiz stats of user {} (quizzes: {}, subject: {})", userId, quizIds == null ? "all" : quizIds.size(), subjectId);
+
+        StringBuilder jpql = new StringBuilder(
+                "SELECT new mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptStatsRow(" +
+                        "a.quiz.id, COUNT(a), " +
+                        "SUM(CASE WHEN a.unansweredQuestions = 0 THEN 1L ELSE 0L END), " +
+                        "SUM(a.correctAnswers), " +
+                        "SUM(a.totalQuestions - a.unansweredQuestions), " +
+                        "AVG(a.score), MAX(a.score), MAX(a.submittedAt)) " +
+                        "FROM QuizAttempt a WHERE a.user.id = :userId");
+        if (quizIds != null)
+            jpql.append(" AND a.quiz.id IN :quizIds");
+        if (subjectId != null)
+            jpql.append(" AND a.quiz.subject.id = :subjectId");
+        if (!includeHidden)
+            jpql.append(" AND a.quiz.visible = true");
+        jpql.append(" GROUP BY a.quiz.id ORDER BY MAX(a.submittedAt) DESC, a.quiz.id DESC");
+
+        TypedQuery<QuizAttemptStatsRow> query = em.createQuery(jpql.toString(), QuizAttemptStatsRow.class)
+                .setParameter(USER_ID_PARAM, userId);
+        if (quizIds != null)
+            query.setParameter("quizIds", quizIds);
+        if (subjectId != null)
+            query.setParameter("subjectId", subjectId);
+        return query.getResultList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Long> getMostAttemptedQuizIds(int limit, boolean visibleOnly) {
         logger.trace("Getting top {} most attempted quizzes", limit);
 

@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,6 +47,7 @@ import java.util.Objects;
 public class QuizAttemptServiceImpl implements QuizAttemptService {
 
     private static final String QUIZ_NOT_FOUND_MESSAGE = "Quiz not found with id: ";
+    private static final int MAX_STATS_QUIZ_IDS = 500;
     private static final int MAX_REVIEW_QUESTIONS = 50;
 
     private final Logger logger = LoggerFactory.getLogger(QuizAttemptServiceImpl.class);
@@ -171,6 +173,26 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         findAccessibleQuiz(quizId, user);
 
         return quizAttemptMapper.toDto(quizAttemptDataService.getStatsByQuizIdAndUserId(quizId, account.getId()));
+    }
+
+    @Override
+    public List<QuizUserStatsDto> getMyQuizStats(Long subjectId, List<Long> quizIds, UserProfile user)
+            throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
+        logger.info("Fetching per-quiz stats for userId: {} (subject: {}, quizIds: {})", user.getId(), subjectId,
+                quizIds == null ? null : quizIds.size());
+
+        if (subjectId != null && quizIds != null)
+            throw new MathtexpediaInvalidException("Use either subjectId or quizIds, not both");
+        if (quizIds != null && quizIds.size() > MAX_STATS_QUIZ_IDS)
+            throw new MathtexpediaInvalidException("quizIds accepts at most " + MAX_STATS_QUIZ_IDS + " ids");
+
+        UserAccount account = userAccountService.getOrProvision(user);
+        boolean admin = UserRole.ADMIN.equals(user.getRole());
+
+        return quizAttemptDataService.getStatsByQuiz(account.getId(), quizIds == null ? null : new HashSet<>(quizIds), subjectId, admin)
+                .stream()
+                .map(quizAttemptMapper::toDto)
+                .toList();
     }
 
     @Override
