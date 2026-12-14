@@ -6,13 +6,17 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaDelete;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.CriteriaUpdate;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import mathtexpedia.es.api.domain.model.pdfComment.CommentSort;
 import mathtexpedia.es.api.domain.model.pdfComment.CommentStatus;
 import mathtexpedia.es.api.domain.model.pdfComment.ModerationCategory;
 import mathtexpedia.es.api.persistence.GenericJPADao;
+import mathtexpedia.es.api.persistence.pdfCommentLike.PdfCommentLike;
 import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,8 +76,8 @@ public class PdfCommentDao extends GenericJPADao implements PdfCommentDataServic
 
     @Override
     @Transactional(readOnly = true)
-    public List<PdfComment> findVisibleRoots(long pdfId, int offset, int limit) {
-        logger.trace("Getting visible root comments of PDF {} (offset {}, limit {})", pdfId, offset, limit);
+    public List<PdfComment> findVisibleRoots(long pdfId, int offset, int limit, CommentSort sort) {
+        logger.trace("Getting visible root comments of PDF {} (offset {}, limit {}, sort {})", pdfId, offset, limit, sort);
 
         Session session = em.unwrap(Session.class);
         CriteriaBuilder cb = session.getCriteriaBuilder();
@@ -83,7 +87,7 @@ public class PdfCommentDao extends GenericJPADao implements PdfCommentDataServic
         fetchAssociations(root);
         cq.select(root)
                 .where(visibleRoot(cb, cq, root, pdfId))
-                .orderBy(cb.desc(root.get("publishedAt")), cb.desc(root.get("id")));
+                .orderBy(rootOrder(cb, cq, root, sort));
 
         return session.createQuery(cq).setFirstResult(offset).setMaxResults(limit).getResultList();
     }
@@ -357,6 +361,28 @@ public class PdfCommentDao extends GenericJPADao implements PdfCommentDataServic
     }
 
     /** Carga con el comentario todo lo que hace falta para mapearlo a DTO fuera de la transacción (solo relaciones a uno, así que se puede paginar). */
+    private List<Order> rootOrder(CriteriaBuilder cb, CriteriaQuery<?> query, Root<PdfComment> root, CommentSort sort) {
+        if (sort != CommentSort.TOP)
+            return List.of(cb.desc(root.get("publishedAt")), cb.desc(root.get("id")));
+
+        Subquery<Long> likes = query.subquery(Long.class);
+        Root<PdfCommentLike> like = likes.from(PdfCommentLike.class);
+        likes.select(cb.count(like)).where(cb.equal(like.get("comment").get("id"), root.get("id")));
+
+        Subquery<Long> replies = query.subquery(Long.class);
+        Root<PdfComment> reply = replies.from(PdfComment.class);
+        replies.select(cb.count(reply)).where(
+                cb.equal(reply.get("parent").get("id"), root.get("id")),
+                cb.equal(reply.get("status"), CommentStatus.PUBLISHED));
+
+        // Una raíz no publicada se pinta como no disponible y no enseña sus me gusta: no puede subir por ellos
+        Expression<Long> visibleLikes = cb.<Long>selectCase()
+                .when(cb.equal(root.get("status"), CommentStatus.PUBLISHED), likes)
+                .otherwise(0L);
+
+        return List.of(cb.desc(visibleLikes), cb.desc(replies), cb.desc(root.get("publishedAt")), cb.desc(root.get("id")));
+    }
+
     private void fetchAssociations(Root<PdfComment> root) {
         root.fetch("userAccount");
         root.fetch("pdf");

@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.pdfComment;
 
+import mathtexpedia.es.api.domain.model.pdfComment.CommentSort;
 import mathtexpedia.es.api.domain.model.pdfComment.CommentStatus;
 import mathtexpedia.es.api.domain.model.pdfComment.ModerationCategory;
 
@@ -19,7 +20,12 @@ public interface PdfCommentDataService {
     /** El pendiente más antiguo, sin cargar sus relaciones (solo es seguro leer sus campos propios, como id y body). */
     Optional<PdfComment> findOldestPending();
     List<PdfComment> findByStatuses(Collection<CommentStatus> statuses, int offset, int limit);
-    List<PdfComment> findVisibleRoots(long pdfId, int offset, int limit);
+    /**
+     * Raíces visibles del PDF en el orden indicado. Con {@link CommentSort#TOP}: me gusta (las no publicadas cuentan 0, porque
+     * no se muestran), respuestas publicadas, fecha de publicación e id, todos de mayor a menor; con {@link CommentSort#RECENT},
+     * fecha de publicación e id de mayor a menor. Ambos órdenes son totales, así que la paginación no repite ni se salta nada.
+     */
+    List<PdfComment> findVisibleRoots(long pdfId, int offset, int limit, CommentSort sort);
     List<PdfComment> findPublishedReplies(long rootId, int offset, int limit);
 
     long countByUserAndStatus(long userId, CommentStatus status);

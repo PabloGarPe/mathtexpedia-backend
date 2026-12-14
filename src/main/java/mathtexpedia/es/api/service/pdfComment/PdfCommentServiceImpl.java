@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.service.pdfComment;
 
+import mathtexpedia.es.api.domain.model.pdfComment.CommentSort;
 import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaForbiddenException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
@@ -96,15 +97,15 @@ public class PdfCommentServiceImpl implements PdfCommentService {
     }
 
     @Override
-    public CommentPageDto getRoots(long pdfId, int page, int size) throws MathtexpediaNotFoundException {
-        logger.info("Fetching comments of PDF {} (page {}, size {})", pdfId, page, size);
+    public CommentPageDto getRoots(long pdfId, int page, int size, CommentSort sort) throws MathtexpediaNotFoundException {
+        logger.info("Fetching comments of PDF {} (page {}, size {}, sort {})", pdfId, page, size, sort);
 
         PDF pdf = findPdfOrThrow(pdfId);
         int safePage = Math.max(0, page);
         int safeSize = clampSize(size);
         int offset = safePage * safeSize;
 
-        List<PdfComment> roots = pdfCommentDataService.findVisibleRoots(pdfId, offset, safeSize);
+        List<PdfComment> roots = pdfCommentDataService.findVisibleRoots(pdfId, offset, safeSize, sort == null ? CommentSort.RECENT : sort);
         long total = pdfCommentDataService.countVisibleRoots(pdfId);
         Map<Long, Long> replyCounts = pdfCommentDataService.countPublishedReplies(roots.stream().map(PdfComment::getId).toList());
         Map<Long, Long> likeCounts = likeDataService.countByComment(roots.stream().map(PdfComment::getId).toList());
