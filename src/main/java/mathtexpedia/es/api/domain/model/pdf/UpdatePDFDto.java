@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -58,4 +59,22 @@ public class UpdatePDFDto {
             + "sin distinguir mayúsculas ni tildes. Máximo 20 de 60 caracteres, si no 400. Son visibles en la API. En la edición, nulo conserva las actuales y una lista (también vacía) las reemplaza todas.", nullable = true,
             example = "[\"PyE\", \"Estadística\"]")
     private List<String> keywords;
+
+    @Schema(description = "Tipo de documento: NOTES, EXERCISES o EXAM. Si se omite, no cambia. Al pasar a otro tipo distinto de EXAM se borran "
+            + "curso, convocatoria y 'hasSolutions'", nullable = true)
+    private PdfKind kind;
+
+    @Schema(description = "Curso del examen en formato AAAA-AAAA con años consecutivos. Si se omite, no cambia; vacío lo borra. "
+            + "Solo con kind = EXAM (si no, 400)", nullable = true, example = "2024-2025")
+    @Pattern(regexp = "(\\d{4}-\\d{4})?", message = "Debe tener el formato AAAA-AAAA, p. ej. 2024-2025")
+    private String academicYear;
+
+    @Schema(description = "Convocatoria del examen en texto corto. Si se omite, no cambia; vacío la borra. Solo con kind = EXAM (si no, 400)",
+            nullable = true, example = "Ordinaria de enero")
+    @Size(max = 60)
+    private String examSession;
+
+    @Schema(description = "Si el examen incluye su resolución. Si se omite, no cambia. Solo con kind = EXAM (true con otro tipo da 400)",
+            nullable = true)
+    private Boolean hasSolutions;
 }

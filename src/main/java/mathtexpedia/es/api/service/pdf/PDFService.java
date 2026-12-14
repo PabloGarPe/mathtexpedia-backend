@@ -9,6 +9,7 @@ import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFContent;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFPreview;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
@@ -19,8 +20,11 @@ import java.util.Optional;
 
 public interface PDFService {
 
-    /** Todo el catálogo. Con {@code sort} nulo, en el orden por defecto. */
-    List<PDFDto> getPDFs(PdfSort sort);
+    /**
+     * Todo el catálogo del tipo indicado. Con {@code sort} nulo, en el orden por defecto. En todos los listados un
+     * {@code kind} nulo equivale a {@link PdfKind#NOTES}, para no mezclar exámenes en las vistas que no los piden.
+     */
+    List<PDFDto> getPDFs(PdfSort sort, PdfKind kind);
 
     /**
      * Contenido completo, si el nivel de acceso del PDF lo permite.
@@ -35,24 +39,24 @@ public interface PDFService {
     /** Lanza {@link MathtexpediaNotFoundException} si el PDF no existe o no tiene vista previa. */
     PDFPreview getPreview(long pdfId) throws MathtexpediaNotFoundException;
 
-    List<PDFDto> getRecentPDFs(Integer limit);
+    List<PDFDto> getRecentPDFs(Integer limit, PdfKind kind);
 
     /** Los PDFs más recientes de las asignaturas a las que está suscrito el usuario (vacío si no tiene suscripciones). */
-    List<PDFDto> getRecentPDFsForSubscriber(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException;
+    List<PDFDto> getRecentPDFsForSubscriber(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException;
 
-    List<PDFDto> getTopViewedPDFs(Integer limit);
+    List<PDFDto> getTopViewedPDFs(Integer limit, PdfKind kind);
 
-    List<PDFDto> getTopViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException;
+    List<PDFDto> getTopViewedPDFsForUser(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException;
 
-    List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException;
+    List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException;
 
     /** Los mejor valorados: al menos 3 votos y más 👍 que 👎, por puntuación de mayor a menor. Vacío si ninguno cumple. */
-    List<PDFDto> getTopRatedPDFs(Integer limit);
+    List<PDFDto> getTopRatedPDFs(Integer limit, PdfKind kind);
 
     List<PDFDto> getPDFsBySubjectUnit(long subjectUnitId) throws MathtexpediaNotFoundException;
 
-    /** PDFs de la asignatura. Con {@code sort} nulo, en el orden por defecto. */
-    List<PDFDto> getPDFsBySubject(long subjectId, PdfSort sort) throws MathtexpediaNotFoundException;
+    /** PDFs de la asignatura del tipo indicado. Con {@code sort} nulo, en el orden por defecto. */
+    List<PDFDto> getPDFsBySubject(long subjectId, PdfSort sort, PdfKind kind) throws MathtexpediaNotFoundException;
 
     PDFDto createPDF(CreatePDFDto dto, MultipartFile file)
             throws MathtexpediaConflictException, MathtexpediaNotFoundException, MathtexpediaInvalidException;

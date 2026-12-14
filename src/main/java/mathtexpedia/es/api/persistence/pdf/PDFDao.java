@@ -3,6 +3,7 @@ package mathtexpedia.es.api.persistence.pdf;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.persistence.GenericJPADao;
 import org.hibernate.Session;
 import org.springframework.stereotype.Component;
@@ -18,14 +19,14 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
 
     @Override
     @Transactional(readOnly = true)
-    public List<PDF> getAll() {
+    public List<PDF> getAll(PdfKind kind) {
         logger.trace("Getting PDFs");
         Session session = em.unwrap(Session.class);
         CriteriaBuilder cb = session.getCriteriaBuilder();
 
         CriteriaQuery<PDF> cq = cb.createQuery(PDF.class);
         Root<PDF> root = cq.from(PDF.class);
-        cq.select(root);
+        cq.select(root).where(cb.equal(root.get("kindName"), kind.name()));
 
         return session.createQuery(cq).getResultList();
     }
@@ -47,7 +48,7 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
 
     @Override
     @Transactional(readOnly = true)
-    public List<PDF> getAllForSubject(long subjectId) {
+    public List<PDF> getAllForSubject(long subjectId, PdfKind kind) {
         logger.trace("Getting PDFs for subject with id {}", subjectId);
 
         Session session = em.unwrap(Session.class);
@@ -56,7 +57,8 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
         CriteriaQuery<PDF> cq = cb.createQuery(PDF.class);
         Root<PDF> root = cq.from(PDF.class);
 
-        cq.select(root).where(cb.equal(root.get("subject").get("id"), subjectId));
+        cq.select(root).where(cb.equal(root.get("subject").get("id"), subjectId),
+                cb.equal(root.get("kindName"), kind.name()));
 
         return session.createQuery(cq).getResultList();
     }
@@ -133,20 +135,20 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
 
     @Override
     @Transactional(readOnly = true)
-    public List<PDF> getRecent(int limit) {
+    public List<PDF> getRecent(int limit, PdfKind kind) {
         logger.trace("Getting {} most recent PDFs", limit);
         Session session = em.unwrap(Session.class);
         CriteriaBuilder cb = session.getCriteriaBuilder();
         CriteriaQuery<PDF> cq = cb.createQuery(PDF.class);
         Root<PDF> root = cq.from(PDF.class);
-        cq.select(root).where(cb.isNotNull(root.get("lastTimeEdited")))
+        cq.select(root).where(cb.isNotNull(root.get("lastTimeEdited")), cb.equal(root.get("kindName"), kind.name()))
                 .orderBy(cb.desc(root.get("lastTimeEdited")), cb.desc(root.get("id")));
         return session.createQuery(cq).setMaxResults(limit).getResultList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PDF> getRecentBySubjects(Collection<Long> subjectIds, int limit) {
+    public List<PDF> getRecentBySubjects(Collection<Long> subjectIds, int limit, PdfKind kind) {
         if (subjectIds == null || subjectIds.isEmpty())
             return List.of();
 
@@ -155,7 +157,8 @@ public class PDFDao extends GenericJPADao implements PDFDataService{
         CriteriaBuilder cb = session.getCriteriaBuilder();
         CriteriaQuery<PDF> cq = cb.createQuery(PDF.class);
         Root<PDF> root = cq.from(PDF.class);
-        cq.select(root).where(cb.isNotNull(root.get("lastTimeEdited")), root.get("subject").get("id").in(subjectIds))
+        cq.select(root).where(cb.isNotNull(root.get("lastTimeEdited")), root.get("subject").get("id").in(subjectIds),
+                        cb.equal(root.get("kindName"), kind.name()))
                 .orderBy(cb.desc(root.get("lastTimeEdited")), cb.desc(root.get("id")));
         return session.createQuery(cq).setMaxResults(limit).getResultList();
     }

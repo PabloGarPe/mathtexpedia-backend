@@ -15,6 +15,7 @@ import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFContent;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFPreview;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfRatingSummaryDto;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
@@ -123,49 +124,49 @@ public class PDFServiceImpl implements PDFService {
 
 
     @Override
-    public List<PDFDto> getPDFs(PdfSort sort) {
-        logger.info("Fetching all PDFs (sort: {})", sort);
+    public List<PDFDto> getPDFs(PdfSort sort, PdfKind kind) {
+        logger.info("Fetching all PDFs (sort: {}, kind: {})", sort, kind);
 
-        return sorted(toDtos(pdfDataService.getAll()), sort);
+        return sorted(toDtos(pdfDataService.getAll(kindOrNotes(kind))), sort);
     }
 
     @Override
-    public List<PDFDto> getRecentPDFs(Integer limit) {
-        logger.info("Fetching recent PDFs (limit: {})", limit);
+    public List<PDFDto> getRecentPDFs(Integer limit, PdfKind kind) {
+        logger.info("Fetching recent PDFs (limit: {}, kind: {})", limit, kind);
 
-        return toDtos(pdfDataService.getRecent(normalizeLimit(limit)));
+        return toDtos(pdfDataService.getRecent(normalizeLimit(limit), kindOrNotes(kind)));
     }
 
     @Override
-    public List<PDFDto> getRecentPDFsForSubscriber(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException {
-        logger.info("Fetching recent PDFs of subscribed subjects for user: {} (limit: {})", user.getId(), limit);
+    public List<PDFDto> getRecentPDFsForSubscriber(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException {
+        logger.info("Fetching recent PDFs of subscribed subjects for user: {} (limit: {}, kind: {})", user.getId(), limit, kind);
 
         UserAccount account = userAccountService.getOrProvision(user);
         Set<Long> subjectIds = subscriptionDataService.getSubjectIdsByUser(account.getId());
-        return toDtos(pdfDataService.getRecentBySubjects(subjectIds, normalizeLimit(limit)));
+        return toDtos(pdfDataService.getRecentBySubjects(subjectIds, normalizeLimit(limit), kindOrNotes(kind)));
     }
 
     @Override
-    public List<PDFDto> getTopViewedPDFs(Integer limit) {
-        logger.info("Fetching most viewed PDFs (limit: {})", limit);
+    public List<PDFDto> getTopViewedPDFs(Integer limit, PdfKind kind) {
+        logger.info("Fetching most viewed PDFs (limit: {}, kind: {})", limit, kind);
 
-        return toDtosInOrder(userEventDataService.getTopViewedPdfIds(normalizeLimit(limit)));
+        return toDtosInOrder(userEventDataService.getTopViewedPdfIds(normalizeLimit(limit), kindOrNotes(kind)));
     }
 
     @Override
-    public List<PDFDto> getTopViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException {
-        logger.info("Fetching most viewed PDFs for user: {} (limit: {})", user.getId(), limit);
+    public List<PDFDto> getTopViewedPDFsForUser(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException {
+        logger.info("Fetching most viewed PDFs for user: {} (limit: {}, kind: {})", user.getId(), limit, kind);
 
         UserAccount account = userAccountService.getOrProvision(user);
-        return toDtosInOrder(userEventDataService.getTopViewedPdfIdsByUser(account.getId(), normalizeLimit(limit)));
+        return toDtosInOrder(userEventDataService.getTopViewedPdfIdsByUser(account.getId(), normalizeLimit(limit), kindOrNotes(kind)));
     }
 
     @Override
-    public List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit) throws MathtexpediaUnauthorizedException {
-        logger.info("Fetching recently viewed PDFs for user: {} (limit: {})", user.getId(), limit);
+    public List<PDFDto> getRecentlyViewedPDFsForUser(UserProfile user, Integer limit, PdfKind kind) throws MathtexpediaUnauthorizedException {
+        logger.info("Fetching recently viewed PDFs for user: {} (limit: {}, kind: {})", user.getId(), limit, kind);
 
         UserAccount account = userAccountService.getOrProvision(user);
-        Map<Long, Instant> lastViews = userEventDataService.getRecentPdfViewsByUser(account.getId(), normalizeLimit(limit));
+        Map<Long, Instant> lastViews = userEventDataService.getRecentPdfViewsByUser(account.getId(), normalizeLimit(limit), kindOrNotes(kind));
 
         List<PDFDto> dtos = toDtosInOrder(List.copyOf(lastViews.keySet()));
         dtos.forEach(dto -> dto.setLastViewedAt(lastViews.get(dto.getId())));
@@ -173,10 +174,10 @@ public class PDFServiceImpl implements PDFService {
     }
 
     @Override
-    public List<PDFDto> getTopRatedPDFs(Integer limit) {
-        logger.info("Fetching top rated PDFs (limit: {})", limit);
+    public List<PDFDto> getTopRatedPDFs(Integer limit, PdfKind kind) {
+        logger.info("Fetching top rated PDFs (limit: {}, kind: {})", limit, kind);
 
-        return toDtosInOrder(pdfRatingDataService.getTopRatedPdfIds(MIN_TOP_RATED_VOTES, normalizeLimit(limit)));
+        return toDtosInOrder(pdfRatingDataService.getTopRatedPdfIds(MIN_TOP_RATED_VOTES, normalizeLimit(limit), kindOrNotes(kind)));
     }
 
     @Override
@@ -230,13 +231,13 @@ public class PDFServiceImpl implements PDFService {
     }
 
     @Override
-    public List<PDFDto> getPDFsBySubject(long subjectId, PdfSort sort) throws MathtexpediaNotFoundException {
-        logger.info("Fetching PDFs for subject with id: {} (sort: {})", subjectId, sort);
+    public List<PDFDto> getPDFsBySubject(long subjectId, PdfSort sort, PdfKind kind) throws MathtexpediaNotFoundException {
+        logger.info("Fetching PDFs for subject with id: {} (sort: {}, kind: {})", subjectId, sort, kind);
 
         if (subjectDataService.getById(subjectId).isEmpty())
             throw new MathtexpediaNotFoundException("Subject not found with id: " + subjectId);
 
-        return sorted(toDtos(pdfDataService.getAllForSubject(subjectId)), sort);
+        return sorted(toDtos(pdfDataService.getAllForSubject(subjectId, kindOrNotes(kind))), sort);
     }
 
 
@@ -253,6 +254,7 @@ public class PDFServiceImpl implements PDFService {
                     "PDF already exists with name: " + dto.getName() + " in subject with id: " + dto.getSubjectId());
 
         PDF pdf = pdfMapper.toEntity(dto);
+        applyKind(pdf, dto.getKind(), dto.getAcademicYear(), dto.getExamSession(), dto.getHasSolutions());
         if (keywords != null)
             pdf.setKeywords(keywords);
         pdf.setLastTimeEdited(new Date());
@@ -303,6 +305,7 @@ public class PDFServiceImpl implements PDFService {
         String oldPreviewKey = toUpdate.getPreviewS3Key();
 
         pdfMapper.updateEntity(toUpdate, dto);
+        applyKind(toUpdate, dto.getKind(), dto.getAcademicYear(), dto.getExamSession(), dto.getHasSolutions());
         // Nulo conserva las palabras clave actuales; una lista (también vacía) las reemplaza todas
         if (keywords != null)
             toUpdate.setKeywords(keywords);
@@ -382,6 +385,50 @@ public class PDFServiceImpl implements PDFService {
         // Solo el reemplazo del fichero se notifica: cambiar nombre o descripción no es una novedad para el lector
         if (fileReplaced)
             eventPublisher.publishEvent(new PdfFileReplacedEvent(updated.getId(), actor));
+    }
+
+    /** Sin tipo, apuntes: los listados existentes no deben mezclar exámenes hasta que el cliente los pida. */
+    private PdfKind kindOrNotes(PdfKind kind) {
+        return kind == null ? PdfKind.NOTES : kind;
+    }
+
+    /**
+     * Aplica tipo y datos de examen. Los campos nulos no cambian nada; las cadenas en blanco borran el valor. Curso,
+     * convocatoria y 'hasSolutions' solo existen en un EXAM: con otro tipo resultante se rechazan si traen valor y,
+     * si el PDF deja de ser un examen, se borran.
+     */
+    private void applyKind(PDF pdf, PdfKind kind, String academicYear, String examSession, Boolean hasSolutions)
+            throws MathtexpediaInvalidException {
+        if (kind != null)
+            pdf.setKind(kind);
+
+        String year = academicYear == null ? null : academicYear.strip();
+        String session = examSession == null ? null : examSession.strip();
+
+        if (pdf.getKind() != PdfKind.EXAM) {
+            if ((year != null && !year.isEmpty()) || (session != null && !session.isEmpty()) || Boolean.TRUE.equals(hasSolutions))
+                throw new MathtexpediaInvalidException(
+                        "academicYear, examSession and hasSolutions are only allowed when kind is EXAM");
+            pdf.setAcademicYear(null);
+            pdf.setExamSession(null);
+            pdf.setHasSolutions(false);
+            return;
+        }
+
+        if (year != null) {
+            if (!year.isEmpty() && !isConsecutiveYears(year))
+                throw new MathtexpediaInvalidException("academicYear must be two consecutive years, e.g. 2024-2025");
+            pdf.setAcademicYear(year.isEmpty() ? null : year);
+        }
+        if (session != null)
+            pdf.setExamSession(session.isEmpty() ? null : session);
+        if (hasSolutions != null)
+            pdf.setHasSolutions(hasSolutions);
+    }
+
+    private boolean isConsecutiveYears(String year) {
+        String[] parts = year.split("-");
+        return parts.length == 2 && Integer.parseInt(parts[1]) == Integer.parseInt(parts[0]) + 1;
     }
 
     private int normalizeLimit(Integer limit) {

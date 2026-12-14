@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.userEvent;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.persistence.GenericJPADao;
 import mathtexpedia.es.api.persistence.user.UserAccount;
@@ -59,7 +60,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public List<Long> getTopViewedPdfIds(int limit) {
+    public List<Long> getTopViewedPdfIds(int limit, PdfKind kind) {
         logger.trace("Getting top {} most viewed PDFs", limit);
 
         List<Number> ids = em.createNativeQuery("""
@@ -67,10 +68,12 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 FROM user_event e
                 JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
                 WHERE e.event_type = 'PDF_VIEWED'
+                  AND p.kind = :kind
                 GROUP BY p.id
                 ORDER BY COUNT(*) DESC, MAX(e.occurred_at) DESC, p.id DESC
                 LIMIT :limit
                 """)
+                .setParameter("kind", kind.name())
                 .setParameter("limit", limit)
                 .getResultList();
 
@@ -80,7 +83,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit) {
+    public List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit, PdfKind kind) {
         logger.trace("Getting top {} most viewed PDFs for user {}", limit, userAccountId);
 
         List<Number> ids = em.createNativeQuery("""
@@ -89,10 +92,12 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
                 WHERE e.event_type = 'PDF_VIEWED'
                   AND e.user_id = :userId
+                  AND p.kind = :kind
                 GROUP BY p.id
                 ORDER BY COUNT(*) DESC, MAX(e.occurred_at) DESC, p.id DESC
                 LIMIT :limit
                 """)
+                .setParameter("kind", kind.name())
                 .setParameter("userId", userAccountId)
                 .setParameter("limit", limit)
                 .getResultList();
@@ -103,7 +108,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit) {
+    public Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit, PdfKind kind) {
         logger.trace("Getting {} most recently viewed PDFs for user {}", limit, userAccountId);
 
         List<Object[]> rows = em.createNativeQuery("""
@@ -112,6 +117,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
                 WHERE e.user_id = :userId
                   AND e.event_type = 'PDF_VIEWED'
+                  AND p.kind = :kind
                 GROUP BY p.id
                 ORDER BY last_view DESC, p.id DESC
                 LIMIT :limit
@@ -119,6 +125,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 .unwrap(NativeQuery.class)
                 .addScalar("pdf_id", Long.class)
                 .addScalar("last_view", Instant.class)
+                .setParameter("kind", kind.name())
                 .setParameter("userId", userAccountId)
                 .setParameter("limit", limit)
                 .getResultList();

@@ -3,6 +3,7 @@ package mathtexpedia.es.api.service.pdf;
 import mathtexpedia.es.api.domain.model.access.AccessLevel;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfRatingSummaryDto;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
 import mathtexpedia.es.api.persistence.pdf.PDF;
@@ -76,6 +77,10 @@ public class PDFMapper {
                 pdf.getOutline() != null ? pdf.getOutline() : List.of(),
                 pdf.getPageCount(),
                 List.copyOf(pdf.getKeywords()),
+                pdf.getKind(),
+                pdf.getAcademicYear(),
+                pdf.getExamSession(),
+                pdf.getKind() == PdfKind.EXAM ? pdf.isHasSolutions() : null,
                 null
         );
     }

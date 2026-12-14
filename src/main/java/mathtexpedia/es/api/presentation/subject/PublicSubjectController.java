@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import mathtexpedia.es.api.domain.exception.MathtexpediaInvalidException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdf.PdfSort;
 import mathtexpedia.es.api.domain.model.subject.SubjectDetailDto;
 import mathtexpedia.es.api.domain.model.subject.SubjectFilter;
@@ -104,7 +105,7 @@ public class PublicSubjectController extends GenericController implements Public
         return subjectUnit.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "Obtiene todos los pdfs de una asignatura", security = { @SecurityRequirement })
+    @Operation(summary = "Obtiene los pdfs de una asignatura", security = { @SecurityRequirement })
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lista de pdfs obtenida"),
             @ApiResponse(responseCode = "400", description = "Valor de 'sort' no válido"),
@@ -117,9 +118,12 @@ public class PublicSubjectController extends GenericController implements Public
             @Parameter(description = "Orden del listado: RATING (mejor valorados primero), VIEWS (más vistos), "
                     + "RECENT (editados más recientemente) o NAME (alfabético sin distinguir mayúsculas ni acentos). "
                     + "Si se omite, orden por defecto")
-            @RequestParam(required = false) PdfSort sort
+            @RequestParam(required = false) PdfSort sort,
+            @Parameter(description = "Tipo de documento: NOTES (apuntes), EXERCISES (ejercicios resueltos) o EXAM (exámenes). "
+                    + "Si se omite, NOTES, para que los exámenes no aparezcan en las vistas que no los piden")
+            @RequestParam(required = false) PdfKind kind
     ) throws MathtexpediaNotFoundException {
-        List<PDFDto> pdfs = pdfService.getPDFsBySubject(id, sort);
+        List<PDFDto> pdfs = pdfService.getPDFsBySubject(id, sort, kind);
         return ResponseEntity.ok(pdfs);
     }
 }

@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.pdfRating;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdfRating.PdfVote;
 import mathtexpedia.es.api.persistence.GenericJPADao;
 import org.springframework.stereotype.Repository;
@@ -124,7 +125,7 @@ public class PdfRatingDao extends GenericJPADao implements PdfRatingDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public List<Long> getTopRatedPdfIds(int minVotes, int limit) {
+    public List<Long> getTopRatedPdfIds(int minVotes, int limit, PdfKind kind) {
         logger.trace("Getting top {} rated PDFs (min votes: {})", limit, minVotes);
 
         // Mismo cálculo que PdfRatingScore.wilson (z = 1.96, z² = 3.8416)
@@ -140,6 +141,7 @@ public class PdfRatingDao extends GenericJPADao implements PdfRatingDataService 
                 )
                 SELECT p.id
                 FROM c JOIN pdf p ON p.id = c.pdf_id
+                WHERE p.kind = :kind
                 ORDER BY ((c.l / c.n) + 3.8416 / (2 * c.n)
                           - 1.96 * sqrt(((c.l / c.n) * (1 - c.l / c.n) + 3.8416 / (4 * c.n)) / c.n))
                          / (1 + 3.8416 / c.n) DESC,
@@ -147,6 +149,7 @@ public class PdfRatingDao extends GenericJPADao implements PdfRatingDataService 
                 LIMIT :limit
                 """)
                 .setParameter("minVotes", minVotes)
+                .setParameter("kind", kind.name())
                 .setParameter("limit", limit)
                 .getResultList();
 
