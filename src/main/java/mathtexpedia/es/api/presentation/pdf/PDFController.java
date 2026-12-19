@@ -12,6 +12,7 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.pdf.CreatePDFDto;
 import mathtexpedia.es.api.domain.model.pdf.PDFDto;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.pdf.UpdatePDFDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.presentation.GenericController;
@@ -47,10 +48,13 @@ public class PDFController extends GenericController {
     public ResponseEntity<List<PDFDto>> getRecentSubscribedPDFs(
             @Parameter(description = "Máximo de PDFs a devolver (por defecto 10, máximo 20)")
             @RequestParam(required = false) Integer limit,
+            @Parameter(description = "Tipo de documento: NOTES (apuntes), EXERCISES (ejercicios resueltos) o EXAM (exámenes). "
+                    + "Si se omite, NOTES, para que los exámenes no aparezcan en las vistas que no los piden")
+            @RequestParam(required = false) PdfKind kind,
             @AuthenticationPrincipal UserProfile user) throws MathtexpediaUnauthorizedException {
         logger.debug("Called receive to get recent PDFs of subscribed subjects for user {}", user.getId());
 
-        return ResponseEntity.ok(pdfService.getRecentPDFsForSubscriber(user, limit));
+        return ResponseEntity.ok(pdfService.getRecentPDFsForSubscriber(user, limit, kind));
     }
 
     @Operation(summary = "PDFs más vistos por el usuario autenticado",
@@ -64,10 +68,34 @@ public class PDFController extends GenericController {
     public ResponseEntity<List<PDFDto>> getMyTopViewedPDFs(
             @Parameter(description = "Máximo de PDFs a devolver (por defecto 10, máximo 20)")
             @RequestParam(required = false) Integer limit,
+            @Parameter(description = "Tipo de documento: NOTES (apuntes), EXERCISES (ejercicios resueltos) o EXAM (exámenes). "
+                    + "Si se omite, NOTES, para que los exámenes no aparezcan en las vistas que no los piden")
+            @RequestParam(required = false) PdfKind kind,
             @AuthenticationPrincipal UserProfile user) throws MathtexpediaUnauthorizedException {
         logger.debug("Called receive to get top viewed PDFs of user {}", user.getId());
 
-        return ResponseEntity.ok(pdfService.getTopViewedPDFsForUser(user, limit));
+        return ResponseEntity.ok(pdfService.getTopViewedPDFsForUser(user, limit, kind));
+    }
+
+    @Operation(summary = "PDFs abiertos más recientemente por el usuario autenticado",
+            description = "Ordenados por la última apertura del usuario del token, del más reciente al más antiguo, sin repetir PDFs. "
+                    + "Cada PDF lleva 'lastViewedAt' (ISO-8601, UTC) con esa fecha. Si aún no ha abierto ningún PDF devuelve una lista "
+                    + "vacía (el front puede ocultar la sección). Los PDFs borrados no aparecen")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de PDFs (puede estar vacía)"),
+            @ApiResponse(responseCode = "401", description = "Sin token válido o cuenta de usuario inactiva")
+    })
+    @GetMapping("/recent/me")
+    public ResponseEntity<List<PDFDto>> getMyRecentlyViewedPDFs(
+            @Parameter(description = "Máximo de PDFs a devolver (por defecto 10, máximo 20)")
+            @RequestParam(required = false) Integer limit,
+            @Parameter(description = "Tipo de documento: NOTES (apuntes), EXERCISES (ejercicios resueltos) o EXAM (exámenes). "
+                    + "Si se omite, NOTES, para que los exámenes no aparezcan en las vistas que no los piden")
+            @RequestParam(required = false) PdfKind kind,
+            @AuthenticationPrincipal UserProfile user) throws MathtexpediaUnauthorizedException {
+        logger.debug("Called receive to get recently viewed PDFs of user {}", user.getId());
+
+        return ResponseEntity.ok(pdfService.getRecentlyViewedPDFsForUser(user, limit, kind));
     }
 
     @Operation(summary = "Crea un nuevo PDF en el catálogo",

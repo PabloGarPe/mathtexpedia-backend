@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.service.pdfComment;
 
+import mathtexpedia.es.api.domain.model.pdfComment.CommentSort;
 import mathtexpedia.es.api.domain.exception.CommentContentException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaConflictException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaForbiddenException;
@@ -33,8 +34,8 @@ public interface PdfCommentService {
             throws MathtexpediaUnauthorizedException, MathtexpediaForbiddenException, MathtexpediaNotFoundException,
             MathtexpediaInvalidException, MathtexpediaConflictException, MathtexpediaTooManyRequestsException;
 
-    /** Raíces visibles del PDF, de la más reciente a la más antigua. Público. */
-    CommentPageDto getRoots(long pdfId, int page, int size) throws MathtexpediaNotFoundException;
+    /** Raíces visibles del PDF en el orden indicado (nulo = {@link CommentSort#RECENT}). Público. */
+    CommentPageDto getRoots(long pdfId, int page, int size, CommentSort sort) throws MathtexpediaNotFoundException;
 
     /** Respuestas publicadas de una raíz, de la más antigua a la más reciente. Público. */
     CommentPageDto getReplies(long rootId, int page, int size) throws MathtexpediaNotFoundException;

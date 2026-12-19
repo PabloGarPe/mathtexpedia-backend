@@ -5,7 +5,6 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerResultDto;
 import mathtexpedia.es.api.domain.model.attemptAnswer.AttemptAnswerSubmissionDto;
-import mathtexpedia.es.api.domain.model.option.OptionDto;
 import mathtexpedia.es.api.domain.model.question.QuestionForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizForCorrectionDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.*;
@@ -24,6 +23,7 @@ import mathtexpedia.es.api.persistence.quizAttempt.QuizAttempt;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 import mathtexpedia.es.api.service.question.QuestionMapper;
+import mathtexpedia.es.api.service.questionStats.QuestionStatsService;
 import mathtexpedia.es.api.service.quiz.QuizService;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import org.slf4j.Logger;
@@ -37,13 +37,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class QuizAttemptServiceImpl implements QuizAttemptService {
 
     private static final String QUIZ_NOT_FOUND_MESSAGE = "Quiz not found with id: ";
+    private static final int MAX_STATS_QUIZ_IDS = 500;
     private static final int MAX_REVIEW_QUESTIONS = 50;
 
     private final Logger logger = LoggerFactory.getLogger(QuizAttemptServiceImpl.class);
@@ -56,8 +60,9 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     private final AttemptAnswerDataService attemptAnswerDataService;
     private final QuizAttemptMapper quizAttemptMapper;
     private final QuestionMapper questionMapper;
+    private final QuestionStatsService questionStatsService;
 
-    public QuizAttemptServiceImpl(QuizService quizService, UserAccountService userAccountService, QuizDataService quizDataService, QuizAttemptDataService quizAttemptDataService, QuestionDataService questionDataService, OptionDataService optionDataService, AttemptAnswerDataService attemptAnswerDataService, QuizAttemptMapper quizAttemptMapper, QuestionMapper questionMapper) {
+    public QuizAttemptServiceImpl(QuizService quizService, UserAccountService userAccountService, QuizDataService quizDataService, QuizAttemptDataService quizAttemptDataService, QuestionDataService questionDataService, OptionDataService optionDataService, AttemptAnswerDataService attemptAnswerDataService, QuizAttemptMapper quizAttemptMapper, QuestionMapper questionMapper, QuestionStatsService questionStatsService) {
         this.quizService = quizService;
         this.userAccountService = userAccountService;
         this.quizDataService = quizDataService;
@@ -67,6 +72,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         this.attemptAnswerDataService = attemptAnswerDataService;
         this.quizAttemptMapper = quizAttemptMapper;
         this.questionMapper = questionMapper;
+        this.questionStatsService = questionStatsService;
     }
 
     @Override
@@ -118,6 +124,12 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
             attemptAnswerDataService.saveAttempt(answerEntity);
         }
 
+        // Solo el primer intento de cada usuario cuenta para las estadísticas, y solo en cuestionarios publicados
+        // (los administradores pueden probar los ocultos sin ensuciarlas)
+        if (attemptNumber == 1 && quiz.isVisible())
+            questionStatsService.recordFirstAttempt(selectedOptionsByQuestion(quizForCorrection.getQuestions(), dto));
+
+        addSuccessRates(result);
         return result;
     }
 
@@ -161,6 +173,26 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         findAccessibleQuiz(quizId, user);
 
         return quizAttemptMapper.toDto(quizAttemptDataService.getStatsByQuizIdAndUserId(quizId, account.getId()));
+    }
+
+    @Override
+    public List<QuizUserStatsDto> getMyQuizStats(Long subjectId, List<Long> quizIds, UserProfile user)
+            throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException {
+        logger.info("Fetching per-quiz stats for userId: {} (subject: {}, quizIds: {})", user.getId(), subjectId,
+                quizIds == null ? null : quizIds.size());
+
+        if (subjectId != null && quizIds != null)
+            throw new MathtexpediaInvalidException("Use either subjectId or quizIds, not both");
+        if (quizIds != null && quizIds.size() > MAX_STATS_QUIZ_IDS)
+            throw new MathtexpediaInvalidException("quizIds accepts at most " + MAX_STATS_QUIZ_IDS + " ids");
+
+        UserAccount account = userAccountService.getOrProvision(user);
+        boolean admin = UserRole.ADMIN.equals(user.getRole());
+
+        return quizAttemptDataService.getStatsByQuiz(account.getId(), quizIds == null ? null : new HashSet<>(quizIds), subjectId, admin)
+                .stream()
+                .map(quizAttemptMapper::toDto)
+                .toList();
     }
 
     @Override
@@ -226,7 +258,29 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
             questions.add(questionMapper.toCorrectionDto(question, optionDataService.getOptionsByQuestionId(questionId)));
         }
 
-        return correctAnswers(questions, dto);
+        QuizAttemptResultDto result = correctAnswers(questions, dto);
+        addSuccessRates(result);
+        return result;
+    }
+
+    /** Opción elegida en cada pregunta; se descartan las no respondidas y las que no pertenecen a la pregunta. */
+    private Map<Long, Long> selectedOptionsByQuestion(List<QuestionForCorrectionDto> questions, SubmitQuizAttemptDto dto) {
+        Map<Long, Long> selected = new HashMap<>();
+        for (QuestionForCorrectionDto question : questions) {
+            dto.getAnswers().stream()
+                    .filter(a -> Objects.equals(a.getQuestionId(), question.getId()) && a.getSelectedOptionId() != null)
+                    .findFirst()
+                    .map(AttemptAnswerSubmissionDto::getSelectedOptionId)
+                    .filter(optionId -> question.getOptions().stream().anyMatch(o -> Objects.equals(o.getId(), optionId)))
+                    .ifPresent(optionId -> selected.put(question.getId(), optionId));
+        }
+        return selected;
+    }
+
+    private void addSuccessRates(QuizAttemptResultDto result) {
+        Map<Long, Double> rates = questionStatsService.getSuccessRates(
+                result.getAnswers().stream().map(AttemptAnswerResultDto::getQuestionId).toList());
+        result.getAnswers().forEach(answer -> answer.setSuccessRate(rates.get(answer.getQuestionId())));
     }
 
     /** Los cuestionarios ocultos no existen para los no administradores. */
@@ -238,54 +292,6 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     }
 
     private QuizAttemptResultDto correctAnswers(List<QuestionForCorrectionDto> questions, SubmitQuizAttemptDto dto) {
-        QuizAttemptResultDto result = new QuizAttemptResultDto();
-        result.setTotalQuestions(questions.size());
-
-        double rawScore = 0;
-        List<AttemptAnswerResultDto> answers = new ArrayList<>();
-
-        for (QuestionForCorrectionDto question : questions) {
-            Long correctOptionId = question.getOptions().stream()
-                    .filter(OptionDto::isCorrect)
-                    .findFirst()
-                    .map(OptionDto::getId)
-                    .orElse(null);
-
-            Long selectedOptionId = dto.getAnswers().stream()
-                    .filter(a -> Objects.equals(a.getQuestionId(), question.getId()))
-                    .findFirst()
-                    .map(AttemptAnswerSubmissionDto::getSelectedOptionId)
-                    .orElse(null);
-
-            boolean answered = selectedOptionId != null;
-            boolean isCorrect = answered && Objects.equals(selectedOptionId, correctOptionId);
-
-            if (!answered) {
-                result.setUnansweredQuestions(result.getUnansweredQuestions() + 1);
-            } else if (isCorrect) {
-                result.setCorrectAnswers(result.getCorrectAnswers() + 1);
-                rawScore += 1;
-            } else {
-                result.setIncorrectAnswers(result.getIncorrectAnswers() + 1);
-                int optionCount = question.getOptions().size();
-                if (optionCount > 1) {
-                    rawScore -= 1.0 / (optionCount - 1);
-                }
-            }
-
-            answers.add(new AttemptAnswerResultDto(
-                    question.getId(),
-                    selectedOptionId,
-                    correctOptionId,
-                    isCorrect,
-                    question.getExplanation()
-            ));
-        }
-
-        result.setScore(Math.max(0, (rawScore / result.getTotalQuestions()) * 10));
-        result.setPercentage((result.getCorrectAnswers() * 100.0) / result.getTotalQuestions());
-        result.setAnswers(answers);
-
-        return result;
+        return AttemptCorrector.correct(questions, dto);
     }
 }

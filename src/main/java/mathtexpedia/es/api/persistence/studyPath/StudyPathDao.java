@@ -24,11 +24,13 @@ public class StudyPathDao extends GenericJPADao implements StudyPathDataService 
 
         return em.createQuery("""
                         SELECT new mathtexpedia.es.api.persistence.studyPath.StudyPathStepRow(
-                            s.id, s.subject.id, u.id, s.kind, p.id, q.id, q.visible, s.toolSlug, s.note, s.optional, s.minScore)
+                            s.id, s.subject.id, u.id, s.kind, p.id, q.id, q.visible, c.id, c.visible, s.questionCount,
+                            s.timeLimitMinutes, s.toolSlug, s.note, s.optional, s.minScore)
                         FROM StudyPathStep s
                         LEFT JOIN s.subjectUnit u
                         LEFT JOIN s.pdf p
                         LEFT JOIN s.quiz q
+                        LEFT JOIN s.cheatSheet c
                         WHERE s.subject.id IN :subjectIds
                         ORDER BY u.position ASC NULLS LAST, u.id ASC NULLS LAST, s.position ASC
                         """, StudyPathStepRow.class)
@@ -64,6 +66,19 @@ public class StudyPathDao extends GenericJPADao implements StudyPathDataService 
                 .setParameter("pdfId", pdfId)
                 .setParameter(SUBJECT_ID_PARAM, subjectId)
                 .executeUpdate();
+    }
+
+    @Override
+    @Transactional
+    public void deleteByCheatSheetIdOutsideScope(long cheatSheetId, long subjectId, Long subjectUnitId) {
+        // Una chuleta de un tema solo puede estar en pasos de ese tema; una sin tema, en cualquier paso de su asignatura
+        var query = em.createQuery("DELETE FROM StudyPathStep s WHERE s.cheatSheet.id = :cheatSheetId AND (s.subject.id <> :subjectId"
+                        + (subjectUnitId == null ? "" : " OR s.subjectUnit IS NULL OR s.subjectUnit.id <> :unitId") + ")")
+                .setParameter("cheatSheetId", cheatSheetId)
+                .setParameter(SUBJECT_ID_PARAM, subjectId);
+        if (subjectUnitId != null)
+            query.setParameter("unitId", subjectUnitId);
+        query.executeUpdate();
     }
 
     @Override

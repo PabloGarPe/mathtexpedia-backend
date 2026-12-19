@@ -19,15 +19,15 @@ class StudyPathProgressCalculatorTest {
     private static final Instant NOW = Instant.parse("2026-12-10T18:02:00Z");
 
     private static StudyPathStepRow pdf(long id, Long unit, long pdfId, boolean optional) {
-        return new StudyPathStepRow(id, 1L, unit, "PDF", pdfId, null, null, null, null, optional, null);
+        return new StudyPathStepRow(id, 1L, unit, "PDF", pdfId, null, null, null, null, null, null, null, null, optional, null);
     }
 
     private static StudyPathStepRow quiz(long id, Long unit, long quizId, boolean visible, Double minScore) {
-        return new StudyPathStepRow(id, 1L, unit, "QUIZ", null, quizId, visible, null, null, false, minScore);
+        return new StudyPathStepRow(id, 1L, unit, "QUIZ", null, quizId, visible, null, null, null, null, null, null, false, minScore);
     }
 
     private static StudyPathStepRow tool(long id, Long unit) {
-        return new StudyPathStepRow(id, 1L, unit, "TOOL", null, null, null, "calculadora", null, false, null);
+        return new StudyPathStepRow(id, 1L, unit, "TOOL", null, null, null, null, null, null, null, "calculadora", null, false, null);
     }
 
     @Test

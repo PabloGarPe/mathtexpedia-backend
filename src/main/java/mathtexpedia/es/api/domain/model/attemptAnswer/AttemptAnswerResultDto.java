@@ -22,4 +22,7 @@ public class AttemptAnswerResultDto {
 
     @Schema(description = "Explicación de la respuesta correcta, si existe", example = "La respuesta correcta es la opción 3 porque...")
     private String explanation;
+
+    @Schema(description = "Porcentaje de acierto (0-100) de la pregunta entre el primer intento de cada usuario; null si aún hay menos de 10 respuestas", example = "70.0", nullable = true)
+    private Double successRate;
 }

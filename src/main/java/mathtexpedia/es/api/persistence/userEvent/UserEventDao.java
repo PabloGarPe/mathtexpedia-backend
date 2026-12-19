@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.userEvent;
 
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.persistence.GenericJPADao;
 import mathtexpedia.es.api.persistence.user.UserAccount;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -58,7 +60,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public List<Long> getTopViewedPdfIds(int limit) {
+    public List<Long> getTopViewedPdfIds(int limit, PdfKind kind) {
         logger.trace("Getting top {} most viewed PDFs", limit);
 
         List<Number> ids = em.createNativeQuery("""
@@ -66,10 +68,12 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 FROM user_event e
                 JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
                 WHERE e.event_type = 'PDF_VIEWED'
+                  AND p.kind = :kind
                 GROUP BY p.id
                 ORDER BY COUNT(*) DESC, MAX(e.occurred_at) DESC, p.id DESC
                 LIMIT :limit
                 """)
+                .setParameter("kind", kind.name())
                 .setParameter("limit", limit)
                 .getResultList();
 
@@ -79,7 +83,7 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
     @Override
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit) {
+    public List<Long> getTopViewedPdfIdsByUser(long userAccountId, int limit, PdfKind kind) {
         logger.trace("Getting top {} most viewed PDFs for user {}", limit, userAccountId);
 
         List<Number> ids = em.createNativeQuery("""
@@ -88,15 +92,48 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
                 WHERE e.event_type = 'PDF_VIEWED'
                   AND e.user_id = :userId
+                  AND p.kind = :kind
                 GROUP BY p.id
                 ORDER BY COUNT(*) DESC, MAX(e.occurred_at) DESC, p.id DESC
                 LIMIT :limit
                 """)
+                .setParameter("kind", kind.name())
                 .setParameter("userId", userAccountId)
                 .setParameter("limit", limit)
                 .getResultList();
 
         return ids.stream().map(Number::longValue).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Map<Long, Instant> getRecentPdfViewsByUser(long userAccountId, int limit, PdfKind kind) {
+        logger.trace("Getting {} most recently viewed PDFs for user {}", limit, userAccountId);
+
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT p.id AS pdf_id, MAX(e.occurred_at) AS last_view
+                FROM user_event e
+                JOIN pdf p ON p.id = CAST(e.payload ->> 'pdfId' AS bigint)
+                WHERE e.user_id = :userId
+                  AND e.event_type = 'PDF_VIEWED'
+                  AND p.kind = :kind
+                GROUP BY p.id
+                ORDER BY last_view DESC, p.id DESC
+                LIMIT :limit
+                """)
+                .unwrap(NativeQuery.class)
+                .addScalar("pdf_id", Long.class)
+                .addScalar("last_view", Instant.class)
+                .setParameter("kind", kind.name())
+                .setParameter("userId", userAccountId)
+                .setParameter("limit", limit)
+                .getResultList();
+
+        Map<Long, Instant> views = new LinkedHashMap<>();
+        for (Object[] row : rows)
+            views.put((Long) row[0], (Instant) row[1]);
+        return views;
     }
 
     @Override
@@ -121,6 +158,36 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
                 .addScalar("last_view", Instant.class)
                 .setParameter("userId", userAccountId)
                 .setParameterList("pdfIds", pdfIds)
+                .getResultList();
+
+        Map<Long, Instant> views = new HashMap<>();
+        for (Object[] row : rows)
+            views.put((Long) row[0], (Instant) row[1]);
+        return views;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Map<Long, Instant> getLastCheatSheetViews(long userAccountId, Collection<Long> cheatSheetIds) {
+        if (cheatSheetIds == null || cheatSheetIds.isEmpty())
+            return Map.of();
+
+        logger.trace("Getting last views of user {} for {} cheat sheets", userAccountId, cheatSheetIds.size());
+
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT CAST(e.payload ->> 'cheatSheetId' AS bigint) AS cheat_sheet_id, MAX(e.occurred_at) AS last_view
+                FROM user_event e
+                WHERE e.user_id = :userId
+                  AND e.event_type = 'CHEATSHEET_VIEWED'
+                  AND CAST(e.payload ->> 'cheatSheetId' AS bigint) IN (:cheatSheetIds)
+                GROUP BY 1
+                """)
+                .unwrap(NativeQuery.class)
+                .addScalar("cheat_sheet_id", Long.class)
+                .addScalar("last_view", Instant.class)
+                .setParameter("userId", userAccountId)
+                .setParameterList("cheatSheetIds", cheatSheetIds)
                 .getResultList();
 
         Map<Long, Instant> views = new HashMap<>();

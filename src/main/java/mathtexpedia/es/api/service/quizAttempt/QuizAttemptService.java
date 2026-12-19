@@ -22,6 +22,16 @@ public interface QuizAttemptService {
 
     QuizAttemptStatsDto getMyStatsForQuiz(long quizId, UserProfile user) throws MathtexpediaUnauthorizedException, MathtexpediaNotFoundException;
 
+    /**
+     * Estadísticas del usuario por cuestionario, del último intento al más antiguo; solo los que ha intentado. Sin filtros, todos
+     * los que ha intentado; con {@code subjectId}, los de esa asignatura; con {@code quizIds}, esos (una lista vacía da una lista
+     * vacía). Los ocultos solo los ven los administradores.
+     *
+     * @throws MathtexpediaInvalidException si se pasan {@code subjectId} y {@code quizIds} a la vez o hay demasiados ids
+     */
+    List<QuizUserStatsDto> getMyQuizStats(Long subjectId, List<Long> quizIds, UserProfile user)
+            throws MathtexpediaUnauthorizedException, MathtexpediaInvalidException;
+
     Page<LeaderboardEntryDto> getLeaderboardForQuiz(long quizId, Pageable pageable, boolean includeHidden) throws MathtexpediaNotFoundException;
 
     List<ReviewQuestionDto> getReviewQuestions(Long subjectId, ReviewMode mode, int limit, UserProfile user) throws MathtexpediaUnauthorizedException;

@@ -7,9 +7,11 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * Calcula el progreso de un usuario en la ruta de una asignatura. Un PDF está hecho si lo ha abierto alguna vez y un
- * cuestionario si su mejor nota llega a la mínima. Las herramientas no tienen seguimiento y los cuestionarios ocultos
- * no existen para el alumno: ninguno de los dos cuenta. Los opcionales informan de su estado pero tampoco cuentan.
+ * Calcula el progreso de un usuario en la ruta de una asignatura. Un PDF o una chuleta están hechos si el usuario los ha
+ * abierto alguna vez; un cuestionario, si su mejor nota llega a la mínima, y un simulacro, si alguno entregado de la
+ * asignatura (sea cual sea su número de preguntas) llega a la mínima. Las herramientas no tienen seguimiento, y los
+ * cuestionarios y chuletas ocultos no existen para el alumno: ninguno de los dos cuenta. Los opcionales informan de su
+ * estado pero tampoco cuentan.
  */
 public final class StudyPathProgressCalculator {
 
@@ -18,16 +20,24 @@ public final class StudyPathProgressCalculator {
 
     private StudyPathProgressCalculator() {}
 
-    /** Mejor nota (sobre 10) y último intento de un cuestionario. */
+    /** Mejor nota (sobre 10) y último intento de un cuestionario, o último simulacro entregado de una asignatura. */
     public record QuizActivity(double bestScore, Instant lastAttemptAt) {}
 
-    /**
-     * @param steps    pasos de una sola asignatura, en orden de ruta
-     * @param pdfViews última vez que el usuario abrió cada PDF
-     * @param quizzes  actividad del usuario en cada cuestionario
-     */
     public static StudyPathProgressDto calculate(List<StudyPathStepRow> steps, Map<Long, Instant> pdfViews,
                                                  Map<Long, QuizActivity> quizzes) {
+        return calculate(steps, pdfViews, quizzes, Map.of(), Map.of());
+    }
+
+    /**
+     * @param steps           pasos de una sola asignatura, en orden de ruta
+     * @param pdfViews        última vez que el usuario abrió cada PDF
+     * @param quizzes         actividad del usuario en cada cuestionario
+     * @param cheatSheetViews última vez que el usuario abrió cada chuleta
+     * @param simulations     actividad del usuario en simulacros, por asignatura (solo los entregados en tiempo)
+     */
+    public static StudyPathProgressDto calculate(List<StudyPathStepRow> steps, Map<Long, Instant> pdfViews,
+                                                 Map<Long, QuizActivity> quizzes, Map<Long, Instant> cheatSheetViews,
+                                                 Map<Long, QuizActivity> simulations) {
         int done = 0;
         int total = 0;
         StudyPathNextStepDto next = null;
@@ -46,9 +56,13 @@ public final class StudyPathProgressCalculator {
             if (kind == StudyStepKind.TOOL)
                 continue;
 
-            StudyPathStepProgressDto stepProgress = kind == StudyStepKind.PDF
-                    ? pdfProgress(step, pdfViews.get(step.pdfId()))
-                    : quizProgress(step, quizzes.get(step.quizId()));
+            StudyPathStepProgressDto stepProgress = switch (kind) {
+                case PDF -> viewProgress(step, pdfViews.get(step.pdfId()));
+                case CHEATSHEET -> viewProgress(step, cheatSheetViews.get(step.cheatSheetId()));
+                case QUIZ -> scoreProgress(step, quizzes.get(step.quizId()));
+                case SIMULATION -> scoreProgress(step, simulations.get(step.subjectId()));
+                case TOOL -> null;
+            };
             if (stepProgress != null)
                 progress.add(stepProgress);
 
@@ -76,11 +90,11 @@ public final class StudyPathProgressCalculator {
         return new StudyPathProgressDto(done, total, next, unitProgress, progress);
     }
 
-    private static StudyPathStepProgressDto pdfProgress(StudyPathStepRow step, Instant lastView) {
+    private static StudyPathStepProgressDto viewProgress(StudyPathStepRow step, Instant lastView) {
         return lastView == null ? null : new StudyPathStepProgressDto(step.id(), StudyStepState.DONE, null, lastView);
     }
 
-    private static StudyPathStepProgressDto quizProgress(StudyPathStepRow step, QuizActivity activity) {
+    private static StudyPathStepProgressDto scoreProgress(StudyPathStepRow step, QuizActivity activity) {
         if (activity == null)
             return null;
 

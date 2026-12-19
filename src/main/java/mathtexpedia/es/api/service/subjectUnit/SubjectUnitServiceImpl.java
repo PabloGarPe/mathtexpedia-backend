@@ -15,6 +15,7 @@ import mathtexpedia.es.api.domain.model.tool.ToolUnitDto;
 import mathtexpedia.es.api.domain.model.subjectUnit.UpdateSubjectUnitDto;
 import mathtexpedia.es.api.infrastructure.security.CurrentUser;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
+import mathtexpedia.es.api.persistence.cheatSheet.CheatSheetDataService;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
@@ -47,6 +48,7 @@ public class SubjectUnitServiceImpl implements SubjectUnitService {
     private final SubjectDataService subjectDataService;
     private final PDFDataService pDFDataService;
     private final QuizDataService quizDataService;
+    private final CheatSheetDataService cheatSheetDataService;
     private final SubjectUnitMapper subjectUnitMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final CurrentUser currentUser;
@@ -57,6 +59,7 @@ public class SubjectUnitServiceImpl implements SubjectUnitService {
             SubjectDataService subjectService,
             PDFDataService pDFDataService,
             QuizDataService quizDataService,
+            CheatSheetDataService cheatSheetDataService,
             SubjectUnitMapper subjectUnitMapper,
             ApplicationEventPublisher eventPublisher,
             CurrentUser currentUser
@@ -66,6 +69,7 @@ public class SubjectUnitServiceImpl implements SubjectUnitService {
         this.subjectDataService = subjectService;
         this.pDFDataService = pDFDataService;
         this.quizDataService = quizDataService;
+        this.cheatSheetDataService = cheatSheetDataService;
         this.subjectUnitMapper = subjectUnitMapper;
         this.eventPublisher = eventPublisher;
         this.currentUser = currentUser;
@@ -126,6 +130,9 @@ public class SubjectUnitServiceImpl implements SubjectUnitService {
 
         if (!quizDataService.getAllBySubjectUnitId(id, false).isEmpty())
             throw new MathtexpediaConflictException("Cannot delete subject unit with id: " + id + " because it has associated quizzes.");
+
+        if (cheatSheetDataService.existsBySubjectUnitId(id))
+            throw new MathtexpediaConflictException("Cannot delete subject unit with id: " + id + " because it has associated cheat sheets.");
 
         subjectUnitDataService.delete(toDelete);
         eventPublisher.publishEvent(new ResourceDeletedEvent(ResourceType.SUBJECT_UNIT, id));

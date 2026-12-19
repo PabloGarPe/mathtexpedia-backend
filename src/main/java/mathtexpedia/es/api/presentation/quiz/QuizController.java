@@ -17,10 +17,12 @@ import mathtexpedia.es.api.domain.model.quiz.QuizExportableDto;
 import mathtexpedia.es.api.domain.model.quiz.QuizForAttemptDto;
 import mathtexpedia.es.api.domain.model.quiz.UpdateQuizDto;
 import mathtexpedia.es.api.domain.model.quiz.UpdateQuizVisibilityDto;
+import mathtexpedia.es.api.domain.model.questionStats.QuestionStatsDto;
 import mathtexpedia.es.api.domain.model.quizAttempt.*;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.presentation.GenericController;
 import mathtexpedia.es.api.service.question.QuestionService;
+import mathtexpedia.es.api.service.questionStats.QuestionStatsService;
 import mathtexpedia.es.api.service.quiz.QuizService;
 import mathtexpedia.es.api.service.quizAttempt.QuizAttemptService;
 import org.springframework.data.domain.Page;
@@ -41,11 +43,13 @@ public class QuizController extends GenericController {
     private final QuizService quizService;
     private final QuestionService questionService;
     private final QuizAttemptService quizAttemptService;
+    private final QuestionStatsService questionStatsService;
 
-    public QuizController(QuizService quizService, QuestionService questionService, QuizAttemptService quizAttemptService) {
+    public QuizController(QuizService quizService, QuestionService questionService, QuizAttemptService quizAttemptService, QuestionStatsService questionStatsService) {
         this.quizService = quizService;
         this.questionService = questionService;
         this.quizAttemptService = quizAttemptService;
+        this.questionStatsService = questionStatsService;
     }
 
     @Operation(summary = "Lista todos los cuestionarios",
@@ -190,6 +194,25 @@ public class QuizController extends GenericController {
 
         List<QuestionDto> questions = questionService.getQuestionsByQuiz(id);
         return ResponseEntity.ok(questions);
+    }
+
+    @Operation(summary = "Obtiene las estadísticas de acierto de las preguntas de un cuestionario",
+            description = "Por pregunta: respuestas contadas, porcentaje de acierto y cuántas veces se eligió cada opción. Solo cuenta el primer intento de cada usuario en el cuestionario publicado, y el porcentaje (successRate y percentage de las opciones) es null mientras la pregunta tenga menos de 10 respuestas. "
+                    + "Ordenadas de la más fallada a la más acertada; las que aún no tienen datos suficientes van al final. Requiere rol ADMIN")
+    @ApiResponse(responseCode = "200", description = "Estadísticas obtenidas correctamente")
+    @ApiResponse(responseCode = "401", description = "No autorizado")
+    @ApiResponse(responseCode = "404", description = "No existe ningún cuestionario con el ID proporcionado")
+    @GetMapping("/{id}/questions/stats")
+    public ResponseEntity<List<QuestionStatsDto>> getQuizQuestionStats(
+            @Parameter(description = "ID del cuestionario", required = true)
+            @PathVariable long id,
+            @AuthenticationPrincipal UserProfile user
+    ) throws MathtexpediaUnauthorizedException, MathtexpediaNotFoundException {
+        logger.debug("Called getQuizQuestionStats with id: {}", id);
+
+        checkIfAdmin(user);
+
+        return ResponseEntity.ok(questionStatsService.getQuizStats(id));
     }
 
     @Operation(summary = "Obtiene un cuestionario por su ID para intentar resolverlo",

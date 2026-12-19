@@ -18,6 +18,8 @@ import mathtexpedia.es.api.persistence.degree.DegreeDataService;
 import mathtexpedia.es.api.persistence.degreeSubject.DegreeSubject;
 import mathtexpedia.es.api.persistence.degreeSubject.DegreeSubjectDataService;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
+import mathtexpedia.es.api.persistence.cheatSheet.CheatSheetDataService;
+import mathtexpedia.es.api.persistence.simulation.SimulationDataService;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.service.keyword.Keywords;
@@ -49,6 +51,8 @@ public class SubjectServiceImpl implements SubjectService{
     private final SubjectUnitDataService subjectUnitDataService;
     private final PDFDataService pdfDataService;
     private final QuizDataService quizDataService;
+    private final CheatSheetDataService cheatSheetDataService;
+    private final SimulationDataService simulationDataService;
     private final DegreeDataService degreeDataService;
     private final DegreeSubjectDataService degreeSubjectDataService;
     private final SubjectSubscriptionDataService subscriptionDataService;
@@ -61,6 +65,8 @@ public class SubjectServiceImpl implements SubjectService{
             SubjectUnitDataService subjectUnitDataService,
             PDFDataService pdfDataService,
             QuizDataService quizDataService,
+            CheatSheetDataService cheatSheetDataService,
+            SimulationDataService simulationDataService,
             DegreeDataService degreeDataService,
             DegreeSubjectDataService degreeSubjectDataService,
             SubjectSubscriptionDataService subscriptionDataService,
@@ -72,6 +78,8 @@ public class SubjectServiceImpl implements SubjectService{
         this.subjectUnitDataService = subjectUnitDataService;
         this.pdfDataService = pdfDataService;
         this.quizDataService = quizDataService;
+        this.cheatSheetDataService = cheatSheetDataService;
+        this.simulationDataService = simulationDataService;
         this.degreeDataService = degreeDataService;
         this.degreeSubjectDataService = degreeSubjectDataService;
         this.subscriptionDataService = subscriptionDataService;
@@ -150,6 +158,11 @@ public class SubjectServiceImpl implements SubjectService{
         if (!quizDataService.getAllBySubjectId(id, false).isEmpty())
             throw new MathtexpediaConflictException("Cannot delete subject with id: " + id + " because it has associated quizzes.");
 
+        if (cheatSheetDataService.existsBySubjectId(id))
+            throw new MathtexpediaConflictException("Cannot delete subject with id: " + id + " because it has associated cheat sheets.");
+
+        // Sin cuestionarios ya no tiene sentido guardar sus simulacros, y la clave foránea impediría borrarla
+        simulationDataService.deleteBySubjectId(id);
         subjectDataService.delete(toDelete);
         eventPublisher.publishEvent(new ResourceDeletedEvent(ResourceType.SUBJECT, id));
     }

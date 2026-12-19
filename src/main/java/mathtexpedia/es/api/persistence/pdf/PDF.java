@@ -14,6 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import mathtexpedia.es.api.domain.model.pdf.OutlineEntry;
+import mathtexpedia.es.api.domain.model.pdf.PdfKind;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.user.UserAccount;
@@ -61,6 +62,26 @@ public class PDF {
     @ColumnDefault("'REGISTERED'")
     private String accessLevelName = mathtexpedia.es.api.domain.model.access.AccessLevel.REGISTERED.name();
 
+    /** Texto y no enum, por lo mismo que {@link #accessLevelName}. Los PDFs que ya existían son apuntes. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @Column(name = "kind", nullable = false, length = 20)
+    @ColumnDefault("'NOTES'")
+    private String kindName = PdfKind.NOTES.name();
+
+    /** Curso del examen, p. ej. "2024-2025". Solo en {@link PdfKind#EXAM}; nulo en el resto. */
+    @Column(name = "academic_year", length = 9)
+    private String academicYear;
+
+    /** Convocatoria del examen en texto corto, p. ej. "Ordinaria de enero". Solo en {@link PdfKind#EXAM}; nulo en el resto. */
+    @Column(name = "exam_session", length = 60)
+    private String examSession;
+
+    /** Si el examen incluye su resolución. Solo tiene sentido en {@link PdfKind#EXAM}; false en el resto. */
+    @Column(name = "has_solutions", nullable = false)
+    @ColumnDefault("false")
+    private boolean hasSolutions;
+
     /** Páginas que se piden para la vista previa; 0 = sin vista previa. */
     @Column(name = "preview_pages", nullable = false)
     @ColumnDefault("3")
@@ -85,6 +106,14 @@ public class PDF {
     @JsonIgnore
     @Column(name = "preview_s3_key")
     private String previewS3Key;
+
+    public PdfKind getKind() {
+        return PdfKind.valueOf(kindName);
+    }
+
+    public void setKind(PdfKind kind) {
+        this.kindName = kind.name();
+    }
 
     public mathtexpedia.es.api.domain.model.access.AccessLevel getAccessLevel() {
         return mathtexpedia.es.api.domain.model.access.AccessLevel.valueOf(accessLevelName);
