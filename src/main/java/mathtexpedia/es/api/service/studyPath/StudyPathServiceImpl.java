@@ -6,11 +6,14 @@ import mathtexpedia.es.api.domain.exception.MathtexpediaNotFoundException;
 import mathtexpedia.es.api.domain.exception.MathtexpediaUnauthorizedException;
 import mathtexpedia.es.api.domain.model.studyPath.*;
 import mathtexpedia.es.api.domain.security.UserProfile;
+import mathtexpedia.es.api.persistence.cheatSheet.CheatSheet;
+import mathtexpedia.es.api.persistence.cheatSheet.CheatSheetDataService;
 import mathtexpedia.es.api.persistence.pdf.PDF;
 import mathtexpedia.es.api.persistence.pdf.PDFDataService;
 import mathtexpedia.es.api.persistence.quiz.Quiz;
 import mathtexpedia.es.api.persistence.quiz.QuizDataService;
 import mathtexpedia.es.api.persistence.quizAttempt.QuizAttemptDataService;
+import mathtexpedia.es.api.persistence.simulation.SimulationDataService;
 import mathtexpedia.es.api.persistence.studyPath.StudyPathDataService;
 import mathtexpedia.es.api.persistence.studyPath.StudyPathStep;
 import mathtexpedia.es.api.persistence.studyPath.StudyPathStepRow;
@@ -19,6 +22,7 @@ import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
 import mathtexpedia.es.api.persistence.user.UserAccount;
 import mathtexpedia.es.api.persistence.userEvent.UserEventDataService;
+import mathtexpedia.es.api.service.simulation.SimulationService;
 import mathtexpedia.es.api.service.userAccount.UserAccountService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +54,8 @@ public class StudyPathServiceImpl implements StudyPathService {
     private final QuizAttemptDataService quizAttemptDataService;
     private final UserEventDataService userEventDataService;
     private final UserAccountService userAccountService;
+    private final CheatSheetDataService cheatSheetDataService;
+    private final SimulationDataService simulationDataService;
 
     public StudyPathServiceImpl(
             StudyPathDataService studyPathDataService,
@@ -59,7 +65,9 @@ public class StudyPathServiceImpl implements StudyPathService {
             QuizDataService quizDataService,
             QuizAttemptDataService quizAttemptDataService,
             UserEventDataService userEventDataService,
-            UserAccountService userAccountService) {
+            UserAccountService userAccountService,
+            CheatSheetDataService cheatSheetDataService,
+            SimulationDataService simulationDataService) {
         this.studyPathDataService = studyPathDataService;
         this.subjectDataService = subjectDataService;
         this.subjectUnitDataService = subjectUnitDataService;
@@ -68,6 +76,8 @@ public class StudyPathServiceImpl implements StudyPathService {
         this.quizAttemptDataService = quizAttemptDataService;
         this.userEventDataService = userEventDataService;
         this.userAccountService = userAccountService;
+        this.cheatSheetDataService = cheatSheetDataService;
+        this.simulationDataService = simulationDataService;
     }
 
     @Override
@@ -156,10 +166,15 @@ public class StudyPathServiceImpl implements StudyPathService {
                 .toList();
     }
 
-    /** Progreso por asignatura, con una sola consulta de vistas y otra de intentos para todas. */
+    /** Progreso por asignatura, con una sola consulta de cada tipo de actividad para todas. */
     private Map<Long, StudyPathProgressDto> calculateProgress(long userId, List<StudyPathStepRow> steps) {
         Set<Long> pdfIds = steps.stream().map(StudyPathStepRow::pdfId).filter(Objects::nonNull).collect(Collectors.toSet());
         Set<Long> quizIds = steps.stream().map(StudyPathStepRow::quizId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> cheatSheetIds = steps.stream().map(StudyPathStepRow::cheatSheetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> simulationSubjectIds = steps.stream()
+                .filter(step -> StudyStepKind.SIMULATION.name().equals(step.kind()))
+                .map(StudyPathStepRow::subjectId)
+                .collect(Collectors.toSet());
 
         Map<Long, Instant> pdfViews = userEventDataService.getLastPdfViews(userId, pdfIds);
         Map<Long, StudyPathProgressCalculator.QuizActivity> quizzes = quizAttemptDataService.getBestScores(userId, quizIds)
@@ -168,12 +183,20 @@ public class StudyPathServiceImpl implements StudyPathService {
                         best -> best.quizId(),
                         best -> new StudyPathProgressCalculator.QuizActivity(best.bestScore(), best.lastAttemptAt())));
 
+        Map<Long, Instant> cheatSheetViews = userEventDataService.getLastCheatSheetViews(userId, cheatSheetIds);
+        // Un simulacro fuera de tiempo no cuenta; el resto, sea cual sea su número de preguntas
+        Map<Long, StudyPathProgressCalculator.QuizActivity> simulations = simulationDataService.getBestScores(userId, simulationSubjectIds)
+                .stream()
+                .collect(Collectors.toMap(
+                        best -> best.subjectId(),
+                        best -> new StudyPathProgressCalculator.QuizActivity(best.bestScore(), best.lastSubmittedAt())));
+
         Map<Long, List<StudyPathStepRow>> bySubject = steps.stream()
                 .collect(Collectors.groupingBy(StudyPathStepRow::subjectId, LinkedHashMap::new, Collectors.toList()));
 
         Map<Long, StudyPathProgressDto> progress = new HashMap<>();
         bySubject.forEach((subjectId, subjectSteps) ->
-                progress.put(subjectId, StudyPathProgressCalculator.calculate(subjectSteps, pdfViews, quizzes)));
+                progress.put(subjectId, StudyPathProgressCalculator.calculate(subjectSteps, pdfViews, quizzes, cheatSheetViews, simulations)));
         return progress;
     }
 
@@ -190,7 +213,7 @@ public class StudyPathServiceImpl implements StudyPathService {
 
         for (int i = 0; i < requested.size(); i++) {
             String path = "steps[" + i + "]";
-            StudyPathStep step = toEntity(requested.get(i), path, subjectId);
+            StudyPathStep step = toEntity(requested.get(i), path, subjectId, subjectUnitId);
             step.setPosition(i);
 
             StudyStepKind kind = StudyStepKind.valueOf(step.getKind());
@@ -198,6 +221,8 @@ public class StudyPathServiceImpl implements StudyPathService {
                 case PDF -> step.getPdf().getId();
                 case QUIZ -> step.getQuiz().getId();
                 case TOOL -> step.getToolSlug();
+                case CHEATSHEET -> step.getCheatSheet().getId();
+                case SIMULATION -> step.getQuestionCount() + "/" + step.getTimeLimitMinutes();
             };
             if (!contents.add(kind + ":" + content))
                 throw new MathtexpediaFieldInvalidException(path + "." + contentField(kind), "Este contenido ya está en la ruta");
@@ -210,16 +235,22 @@ public class StudyPathServiceImpl implements StudyPathService {
         return new StudyPathStepsDto(steps.stream().map(StudyPathServiceImpl::toDto).toList());
     }
 
-    private StudyPathStep toEntity(SaveStudyPathStepDto dto, String path, long subjectId) throws MathtexpediaInvalidException {
+    private StudyPathStep toEntity(SaveStudyPathStepDto dto, String path, long subjectId, Long subjectUnitId)
+            throws MathtexpediaInvalidException {
         if (dto == null)
             throw new MathtexpediaFieldInvalidException(path, "El paso no puede ser nulo");
 
         StudyStepKind kind = parseKind(dto.getKind(), path);
         checkOnlyContentOfKind(dto, kind, path);
 
+        if (kind == StudyStepKind.SIMULATION)
+            checkSimulation(dto, path, subjectUnitId);
+        else if (dto.getTimeLimitMinutes() != null)
+            throw new MathtexpediaFieldInvalidException(path + ".timeLimitMinutes", "Solo se admite en simulacros");
+
         if (dto.getMinScore() != null) {
-            if (kind != StudyStepKind.QUIZ)
-                throw new MathtexpediaFieldInvalidException(path + ".minScore", "Solo se admite en cuestionarios");
+            if (kind != StudyStepKind.QUIZ && kind != StudyStepKind.SIMULATION)
+                throw new MathtexpediaFieldInvalidException(path + ".minScore", "Solo se admite en cuestionarios y simulacros");
             double score = dto.getMinScore();
             if (score < 0 || score > 10 || score * 2 != Math.rint(score * 2))
                 throw new MathtexpediaFieldInvalidException(path + ".minScore", "Debe estar entre 0 y 10, en pasos de 0,5");
@@ -236,6 +267,11 @@ public class StudyPathServiceImpl implements StudyPathService {
         step.setMinScore(dto.getMinScore());
 
         switch (kind) {
+            case CHEATSHEET -> step.setCheatSheet(findCheatSheet(dto.getCheatSheetId(), subjectId, subjectUnitId, path));
+            case SIMULATION -> {
+                step.setQuestionCount(dto.getQuestionCount());
+                step.setTimeLimitMinutes(dto.getTimeLimitMinutes());
+            }
             case PDF -> step.setPdf(findPdf(dto.getPdfId(), subjectId, path));
             case QUIZ -> step.setQuiz(findQuiz(dto.getQuizId(), subjectId, path));
             case TOOL -> {
@@ -253,7 +289,7 @@ public class StudyPathServiceImpl implements StudyPathService {
         return Arrays.stream(StudyStepKind.values())
                 .filter(value -> value.name().equals(kind))
                 .findFirst()
-                .orElseThrow(() -> new MathtexpediaFieldInvalidException(path + ".kind", "Debe ser PDF, QUIZ o TOOL"));
+                .orElseThrow(() -> new MathtexpediaFieldInvalidException(path + ".kind", "Debe ser PDF, QUIZ, TOOL, CHEATSHEET o SIMULATION"));
     }
 
     /** Exactamente el campo que corresponde al tipo: ni falta ni sobra otro. */
@@ -263,6 +299,8 @@ public class StudyPathServiceImpl implements StudyPathService {
         contents.put(StudyStepKind.PDF, dto.getPdfId());
         contents.put(StudyStepKind.QUIZ, dto.getQuizId());
         contents.put(StudyStepKind.TOOL, dto.getToolSlug());
+        contents.put(StudyStepKind.CHEATSHEET, dto.getCheatSheetId());
+        contents.put(StudyStepKind.SIMULATION, dto.getQuestionCount());
 
         if (contents.get(kind) == null)
             throw new MathtexpediaFieldInvalidException(path + "." + contentField(kind), "Es obligatorio en un paso " + kind);
@@ -279,7 +317,26 @@ public class StudyPathServiceImpl implements StudyPathService {
             case PDF -> "pdfId";
             case QUIZ -> "quizId";
             case TOOL -> "toolSlug";
+            case CHEATSHEET -> "cheatSheetId";
+            case SIMULATION -> "questionCount";
         };
+    }
+
+    /** Los simulacros solo van en el cierre: se hacen sobre la asignatura entera. */
+    private static void checkSimulation(SaveStudyPathStepDto dto, String path, Long subjectUnitId)
+            throws MathtexpediaFieldInvalidException {
+        if (subjectUnitId != null)
+            throw new MathtexpediaFieldInvalidException(path + ".kind", "Un simulacro solo puede ir en el cierre de la asignatura");
+
+        int questionCount = dto.getQuestionCount();
+        if (questionCount < SimulationService.MIN_QUESTIONS || questionCount > SimulationService.MAX_QUESTIONS)
+            throw new MathtexpediaFieldInvalidException(path + ".questionCount",
+                    "Debe estar entre " + SimulationService.MIN_QUESTIONS + " y " + SimulationService.MAX_QUESTIONS);
+
+        Integer timeLimit = dto.getTimeLimitMinutes();
+        if (timeLimit != null && (timeLimit < 1 || timeLimit > SimulationService.MAX_TIME_LIMIT_MINUTES))
+            throw new MathtexpediaFieldInvalidException(path + ".timeLimitMinutes",
+                    "Debe estar entre 1 y " + SimulationService.MAX_TIME_LIMIT_MINUTES);
     }
 
     private PDF findPdf(long pdfId, long subjectId, String path) throws MathtexpediaFieldInvalidException {
@@ -296,20 +353,36 @@ public class StudyPathServiceImpl implements StudyPathService {
                         "No existe ningún cuestionario con id " + quizId + " en la asignatura"));
     }
 
+    /** De la asignatura y, si tiene tema, del mismo tema que el paso. Una chuleta sin tema vale en cualquier paso. */
+    private CheatSheet findCheatSheet(long cheatSheetId, long subjectId, Long subjectUnitId, String path)
+            throws MathtexpediaFieldInvalidException {
+        CheatSheet sheet = cheatSheetDataService.getById(cheatSheetId)
+                .filter(found -> Objects.equals(found.getSubject().getId(), subjectId))
+                .orElseThrow(() -> new MathtexpediaFieldInvalidException(path + ".cheatSheetId",
+                        "No existe ninguna chuleta con id " + cheatSheetId + " en la asignatura"));
+
+        if (sheet.getSubjectUnit() != null && !Objects.equals(sheet.getSubjectUnit().getId(), subjectUnitId))
+            throw new MathtexpediaFieldInvalidException(path + ".cheatSheetId",
+                    "La chuleta " + cheatSheetId + " es de otro tema: solo puede ir en los pasos de ese tema");
+
+        return sheet;
+    }
+
     private void checkSubjectExists(long subjectId) throws MathtexpediaNotFoundException {
         if (subjectDataService.getById(subjectId).isEmpty())
             throw new MathtexpediaNotFoundException("Subject not found with id: " + subjectId);
     }
 
     private static StudyPathStepDto toDto(StudyPathStepRow row) {
-        return new StudyPathStepDto(row.id(), StudyStepKind.valueOf(row.kind()), row.pdfId(), row.quizId(),
-                row.toolSlug(), row.note(), row.optional(), row.minScore());
+        return new StudyPathStepDto(row.id(), StudyStepKind.valueOf(row.kind()), row.pdfId(), row.quizId(), row.toolSlug(),
+                row.cheatSheetId(), row.questionCount(), row.timeLimitMinutes(), row.note(), row.optional(), row.minScore());
     }
 
     private static StudyPathStepDto toDto(StudyPathStep step) {
         return new StudyPathStepDto(step.getId(), StudyStepKind.valueOf(step.getKind()),
                 step.getPdf() == null ? null : step.getPdf().getId(),
                 step.getQuiz() == null ? null : step.getQuiz().getId(),
-                step.getToolSlug(), step.getNote(), step.isOptional(), step.getMinScore());
+                step.getToolSlug(), step.getCheatSheet() == null ? null : step.getCheatSheet().getId(),
+                step.getQuestionCount(), step.getTimeLimitMinutes(), step.getNote(), step.isOptional(), step.getMinScore());
     }
 }

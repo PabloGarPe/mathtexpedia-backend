@@ -4,6 +4,7 @@ import mathtexpedia.es.api.persistence.GenericJPADao;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,6 +53,25 @@ public class SimulationDao extends GenericJPADao implements SimulationDataServic
             query.setParameter("subjectId", subjectId);
 
         return query.getResultList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SimulationBestScore> getBestScores(long userId, Collection<Long> subjectIds) {
+        if (subjectIds == null || subjectIds.isEmpty())
+            return List.of();
+
+        return em.createQuery("""
+                        SELECT new mathtexpedia.es.api.persistence.simulation.SimulationBestScore(
+                            s.subject.id, MAX(s.score), MAX(s.submittedAt))
+                        FROM Simulation s
+                        WHERE s.user.id = :userId AND s.subject.id IN :subjectIds
+                          AND s.submittedAt IS NOT NULL AND s.outOfTime = false
+                        GROUP BY s.subject.id
+                        """, SimulationBestScore.class)
+                .setParameter("userId", userId)
+                .setParameter("subjectIds", subjectIds)
+                .getResultList();
     }
 
     @Override

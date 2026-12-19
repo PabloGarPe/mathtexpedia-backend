@@ -33,7 +33,7 @@ public class StudyPathController extends GenericController {
         this.studyPathService = studyPathService;
     }
 
-    @Operation(summary = "Ruta de estudio de una asignatura, con los cuestionarios ocultos", description = "Requiere rol ADMIN")
+    @Operation(summary = "Ruta de estudio de una asignatura, con los cuestionarios y chuletas ocultos", description = "Requiere rol ADMIN")
     @ApiResponse(responseCode = "200", description = "Ruta obtenida (puede estar vacía)")
     @ApiResponse(responseCode = "401", description = "El usuario autenticado no tiene rol ADMIN")
     @ApiResponse(responseCode = "404", description = "No existe ninguna asignatura con ese ID")
@@ -48,7 +48,8 @@ public class StudyPathController extends GenericController {
         return studyPathService.getStudyPath(subjectId, true);
     }
 
-    @Operation(summary = "Reemplaza la ruta de un tema", description = "Requiere rol ADMIN. El orden es el de la lista; vacía, quita la ruta")
+    @Operation(summary = "Reemplaza la ruta de un tema", description = "Requiere rol ADMIN. El orden es el de la lista; vacía, quita la ruta. Pasos admitidos: PDF, QUIZ, TOOL y CHEATSHEET "
+                    + "(la chuleta debe ser de la asignatura y, si es de un tema, de este mismo). SIMULATION solo se admite en el cierre")
     @ApiResponse(responseCode = "200", description = "Ruta guardada")
     @ApiResponse(responseCode = "400", description = "Paso inválido",
             content = @Content(schema = @Schema(implementation = FieldErrorDto.class)))
@@ -66,7 +67,10 @@ public class StudyPathController extends GenericController {
         return studyPathService.replaceUnitPath(unitId, dto);
     }
 
-    @Operation(summary = "Reemplaza el cierre de la ruta de una asignatura", description = "Requiere rol ADMIN")
+    @Operation(summary = "Reemplaza el cierre de la ruta de una asignatura",
+            description = "Requiere rol ADMIN. Admite PDF, QUIZ, TOOL, CHEATSHEET (solo chuletas sin tema) y SIMULATION "
+                    + "(questionCount de 10 a 50, timeLimitMinutes opcional y minScore, 5 por defecto). Un simulacro está hecho si el usuario "
+                    + "tiene alguno entregado de la asignatura, dentro de tiempo y con nota >= minScore, sea cual sea su número de preguntas")
     @ApiResponse(responseCode = "200", description = "Cierre guardado")
     @ApiResponse(responseCode = "400", description = "Paso inválido",
             content = @Content(schema = @Schema(implementation = FieldErrorDto.class)))

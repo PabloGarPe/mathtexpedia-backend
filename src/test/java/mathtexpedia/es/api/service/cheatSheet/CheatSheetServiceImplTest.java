@@ -12,11 +12,14 @@ import mathtexpedia.es.api.domain.model.cheatSheet.ImportCheatSheetDto;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.persistence.cheatSheet.CheatSheet;
 import mathtexpedia.es.api.persistence.cheatSheet.CheatSheetDataService;
+import mathtexpedia.es.api.persistence.studyPath.StudyPathDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
 import mathtexpedia.es.api.service.access.AccessPolicy;
+import mathtexpedia.es.api.service.userAccount.UserAccountService;
+import mathtexpedia.es.api.service.userEvent.UserEventService;
 import mathtexpedia.es.api.service.subject.SubjectMapper;
 import mathtexpedia.es.api.service.subjectUnit.SubjectUnitMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +42,8 @@ class CheatSheetServiceImplTest {
     private final SubjectMapper subjectMapper = mock(SubjectMapper.class);
     private final SubjectUnitMapper unitMapper = mock(SubjectUnitMapper.class);
     private final CheatSheetServiceImpl service = new CheatSheetServiceImpl(
-            sheets, subjects, units, new CheatSheetMapper(subjectMapper, unitMapper), new AccessPolicy());
+            sheets, subjects, units, new CheatSheetMapper(subjectMapper, unitMapper), new AccessPolicy(),
+            mock(UserEventService.class), mock(UserAccountService.class), mock(StudyPathDataService.class));
 
     private final Subject subject = new Subject();
 

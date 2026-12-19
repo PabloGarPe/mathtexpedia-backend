@@ -27,7 +27,7 @@ public class PublicStudyPathController extends GenericController implements Publ
     }
 
     @Operation(summary = "Ruta de estudio de una asignatura",
-            description = "No incluye los pasos de cuestionarios ocultos. Los temas sin ruta no aparecen",
+            description = "No incluye los pasos de cuestionarios ni de chuletas ocultos. Los temas sin ruta no aparecen",
             security = { @SecurityRequirement })
     @ApiResponse(responseCode = "200", description = "Ruta obtenida (puede estar vacía)")
     @ApiResponse(responseCode = "404", description = "No existe ninguna asignatura con ese ID")

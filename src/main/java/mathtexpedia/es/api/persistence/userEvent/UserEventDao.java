@@ -168,6 +168,36 @@ public class UserEventDao extends GenericJPADao implements UserEventDataService 
 
     @Override
     @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Map<Long, Instant> getLastCheatSheetViews(long userAccountId, Collection<Long> cheatSheetIds) {
+        if (cheatSheetIds == null || cheatSheetIds.isEmpty())
+            return Map.of();
+
+        logger.trace("Getting last views of user {} for {} cheat sheets", userAccountId, cheatSheetIds.size());
+
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT CAST(e.payload ->> 'cheatSheetId' AS bigint) AS cheat_sheet_id, MAX(e.occurred_at) AS last_view
+                FROM user_event e
+                WHERE e.user_id = :userId
+                  AND e.event_type = 'CHEATSHEET_VIEWED'
+                  AND CAST(e.payload ->> 'cheatSheetId' AS bigint) IN (:cheatSheetIds)
+                GROUP BY 1
+                """)
+                .unwrap(NativeQuery.class)
+                .addScalar("cheat_sheet_id", Long.class)
+                .addScalar("last_view", Instant.class)
+                .setParameter("userId", userAccountId)
+                .setParameterList("cheatSheetIds", cheatSheetIds)
+                .getResultList();
+
+        Map<Long, Instant> views = new HashMap<>();
+        for (Object[] row : rows)
+            views.put((Long) row[0], (Instant) row[1]);
+        return views;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean hasViewedPdf(long userAccountId, long pdfId) {
         logger.trace("Checking if user {} has viewed PDF {}", userAccountId, pdfId);
 

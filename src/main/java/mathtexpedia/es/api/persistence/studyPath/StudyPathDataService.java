@@ -14,6 +14,12 @@ public interface StudyPathDataService {
     /** Borra los pasos que apuntan al PDF desde una asignatura que ya no es la suya. */
     void deleteByPdfIdOutsideSubject(long pdfId, long subjectId);
 
+    /**
+     * Borra los pasos que apuntan a la chuleta desde una asignatura que ya no es la suya o, si ahora es de un tema,
+     * desde otro tema o desde el cierre.
+     */
+    void deleteByCheatSheetIdOutsideScope(long cheatSheetId, long subjectId, Long subjectUnitId);
+
     /** Borra los pasos que apuntan al cuestionario desde una asignatura que ya no es la suya. */
     void deleteByQuizIdOutsideSubject(long quizId, long subjectId);
 }
