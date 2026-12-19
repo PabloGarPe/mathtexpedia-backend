@@ -66,7 +66,8 @@ public class CheatSheetController extends GenericController {
     @Operation(summary = "Lee una chuleta completa",
             description = "Con todas las secciones y bloques. Exige sesión; según su 'accessLevel' (REGISTERED, o PREMIUM, que todavía solo pasa "
                     + "a administradores). Las chuletas PUBLIC también se pueden leer sin sesión en GET /public/cheatsheet/{id}/content. "
-                    + "Para un usuario que no es administrador, una chuleta oculta no existe (404)")
+                    + "Para un usuario que no es administrador, una chuleta oculta no existe (404). Con sesión, registra la apertura "
+                    + "(evento CHEATSHEET_VIEWED): es lo que da por hecho un paso CHEATSHEET de la ruta de estudio")
     @ApiResponse(responseCode = "200", description = "Chuleta con todas sus secciones")
     @ApiResponse(responseCode = "401", description = "No autenticado")
     @ApiResponse(responseCode = "403", description = "La chuleta es PREMIUM y el usuario no tiene plan (cuerpo con 'code': PLAN_REQUIRED)")

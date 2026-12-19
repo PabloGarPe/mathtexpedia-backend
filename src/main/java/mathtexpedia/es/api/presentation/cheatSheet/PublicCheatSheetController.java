@@ -66,7 +66,8 @@ public class PublicCheatSheetController extends GenericController implements Pub
     @Operation(summary = "Chuleta completa con JWT opcional",
             description = "Igual que GET /cheatsheet/{id}, pero accesible sin sesión cuando la chuleta es PUBLIC. "
                     + "El JWT es opcional y se exige según el 'accessLevel': PUBLIC no lo requiere, REGISTERED sí, y PREMIUM "
-                    + "requiere además un plan (todavía no existen: solo pasan administradores). No se cachea",
+                    + "requiere además un plan (todavía no existen: solo pasan administradores). No se cachea. Con sesión, registra la apertura "
+                    + "(evento CHEATSHEET_VIEWED), como GET /cheatsheet/{id}",
             security = { @SecurityRequirement })
     @ApiResponse(responseCode = "200", description = "Chuleta con todas sus secciones")
     @ApiResponse(responseCode = "401", description = "La chuleta no es PUBLIC y no hay token, o el token no es válido")

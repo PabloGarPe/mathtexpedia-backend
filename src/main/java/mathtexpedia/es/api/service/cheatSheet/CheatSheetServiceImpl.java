@@ -12,15 +12,19 @@ import mathtexpedia.es.api.domain.model.cheatSheet.CheatSheetDto;
 import mathtexpedia.es.api.domain.model.cheatSheet.CheatSheetSection;
 import mathtexpedia.es.api.domain.model.cheatSheet.ImportCheatSheetDto;
 import mathtexpedia.es.api.domain.model.cheatSheet.UpdateCheatSheetDto;
+import mathtexpedia.es.api.domain.model.userEvent.EventType;
 import mathtexpedia.es.api.domain.security.UserProfile;
 import mathtexpedia.es.api.domain.security.UserRole;
 import mathtexpedia.es.api.persistence.cheatSheet.CheatSheet;
 import mathtexpedia.es.api.persistence.cheatSheet.CheatSheetDataService;
+import mathtexpedia.es.api.persistence.studyPath.StudyPathDataService;
 import mathtexpedia.es.api.persistence.subject.Subject;
 import mathtexpedia.es.api.persistence.subject.SubjectDataService;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnit;
 import mathtexpedia.es.api.persistence.subjectUnit.SubjectUnitDataService;
 import mathtexpedia.es.api.service.access.AccessPolicy;
+import mathtexpedia.es.api.service.userAccount.UserAccountService;
+import mathtexpedia.es.api.service.userEvent.UserEventService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -49,15 +54,22 @@ public class CheatSheetServiceImpl implements CheatSheetService {
     private final SubjectUnitDataService subjectUnitDataService;
     private final CheatSheetMapper cheatSheetMapper;
     private final AccessPolicy accessPolicy;
+    private final UserEventService userEventService;
+    private final UserAccountService userAccountService;
+    private final StudyPathDataService studyPathDataService;
 
     public CheatSheetServiceImpl(CheatSheetDataService cheatSheetDataService, SubjectDataService subjectDataService,
                                  SubjectUnitDataService subjectUnitDataService, CheatSheetMapper cheatSheetMapper,
-                                 AccessPolicy accessPolicy) {
+                                 AccessPolicy accessPolicy, UserEventService userEventService,
+                                 UserAccountService userAccountService, StudyPathDataService studyPathDataService) {
         this.cheatSheetDataService = cheatSheetDataService;
         this.subjectDataService = subjectDataService;
         this.subjectUnitDataService = subjectUnitDataService;
         this.cheatSheetMapper = cheatSheetMapper;
         this.accessPolicy = accessPolicy;
+        this.userEventService = userEventService;
+        this.userAccountService = userAccountService;
+        this.studyPathDataService = studyPathDataService;
     }
 
     @Override
@@ -88,8 +100,8 @@ public class CheatSheetServiceImpl implements CheatSheetService {
         return cheatSheetMapper.toIndexDto(sheet);
     }
 
+    /** Sin transacción de solo lectura: registrar la apertura escribe en {@code user_event}. */
     @Override
-    @Transactional(readOnly = true)
     public CheatSheetDto getFullSheet(long id, UserProfile user)
             throws MathtexpediaNotFoundException, MathtexpediaUnauthorizedException, MathtexpediaPlanRequiredException {
         logger.info("Fetching full cheat sheet with id: {}", id);
@@ -101,6 +113,9 @@ public class CheatSheetServiceImpl implements CheatSheetService {
                 .orElseThrow(() -> new MathtexpediaNotFoundException(NOT_FOUND_MESSAGE + id));
 
         accessPolicy.checkFullAccess(sheet.getAccessLevel(), user, false);
+
+        if (user != null)
+            recordViewEvent(sheet, user);
 
         return cheatSheetMapper.toFullDto(sheet);
     }
@@ -149,7 +164,13 @@ public class CheatSheetServiceImpl implements CheatSheetService {
         sheet.setLastTimeEdited(Instant.now());
         resolveSubjectAndUnit(sheet, dto.getSubjectId(), dto.getSubjectUnitId());
 
-        return cheatSheetMapper.toFullDto(cheatSheetDataService.update(sheet));
+        CheatSheet updated = cheatSheetDataService.update(sheet);
+
+        // Si cambia de asignatura o de tema, los pasos de ruta que la usaban dejan de ser válidos
+        studyPathDataService.deleteByCheatSheetIdOutsideScope(id, sheet.getSubject().getId(),
+                sheet.getSubjectUnit() == null ? null : sheet.getSubjectUnit().getId());
+
+        return cheatSheetMapper.toFullDto(updated);
     }
 
     @Override
@@ -180,6 +201,16 @@ public class CheatSheetServiceImpl implements CheatSheetService {
                 .orElseThrow(() -> new MathtexpediaNotFoundException(NOT_FOUND_MESSAGE + id));
 
         cheatSheetDataService.delete(sheet);
+    }
+
+    /** Cuenta como "hecha" en las rutas de estudio, igual que abrir un PDF. Un fallo aquí no debe impedir leer la chuleta. */
+    private void recordViewEvent(CheatSheet sheet, UserProfile user) {
+        try {
+            userEventService.record(userAccountService.getOrProvision(user), EventType.CHEATSHEET_VIEWED,
+                    Map.of("cheatSheetId", sheet.getId()));
+        } catch (MathtexpediaUnauthorizedException e) {
+            logger.warn("User {} is not authorized to be recorded viewing cheat sheet {}", user.getId(), sheet.getId());
+        }
     }
 
     /** Hace visible la chuleta. Solo la primera publicación fija {@code publishedAt}. */

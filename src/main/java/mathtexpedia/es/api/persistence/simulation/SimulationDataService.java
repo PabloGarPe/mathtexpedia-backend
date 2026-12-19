@@ -1,5 +1,6 @@
 package mathtexpedia.es.api.persistence.simulation;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,12 @@ public interface SimulationDataService {
 
     /** Entregados de un usuario, del más reciente al más antiguo. */
     List<Simulation> getSubmittedByUserId(long userId, Long subjectId, int limit);
+
+    /**
+     * Mejor nota por asignatura entre los simulacros entregados <b>dentro de tiempo</b> del usuario. Las asignaturas sin
+     * ninguno no aparecen.
+     */
+    List<SimulationBestScore> getBestScores(long userId, Collection<Long> subjectIds);
 
     Simulation create(Simulation simulation);
 
